@@ -1,6 +1,8 @@
 # GTA VI Style Minimap Maker
 
-Turn your real driving route into an animated, 3D, **GTA 6-inspired minimap overlay** for your videos. **Everything runs in your browser.** There's nothing to install and no account to make.
+Turn your real driving route into an animated, 3D, **GTA 6-inspired minimap overlay** for your videos. There's nothing to install and no account to make.
+
+$$\color{red}\Large\textbf{Everything runs in your browser.}$$
 
 ### ▶ [Open the tool](https://mustafak50.github.io/GTA-VI-Style-Minimap-Maker/)
 
@@ -57,7 +59,7 @@ Notes:
 - **Not supported directly:**
   - **FIT** (Garmin binary): export GPX from Garmin Connect, or convert with [GPSBabel](https://www.gpsbabel.org): `gpsbabel -i garmin_fit -f ride.fit -o gpx -F ride.gpx`
   - **GoPro MP4**: extract the GPS track to GPX with GoPro Quik or a GPMF extractor, then import the GPX.
-  - **Google Maps Timeline**: export that day's route with another app, or draw it with *Draw on map*.
+  - **Google Maps Timeline**: export that day's route with another app, or rebuild it with *Create Route*.
 
 ### How to get a file from popular apps
 
@@ -153,8 +155,7 @@ You can also just double-click `index.html` locally.
 
 ## Known limitations
 
-- **Map data:** OpenStreetMap coverage varies by area. Buildings without height data get a default height.
-- **Map detail:** buildings without height data get a default height. The tiles simplify very small details slightly.
+- **Map data:** OpenStreetMap coverage varies by area. Buildings without height data get a default height, and the tiles simplify very small details slightly.
 - **Tunnels:** tunnel roads are hidden. The route line is still drawn through them.
 - **Public servers:** map tiles come from OpenFreeMap, a free community service. If it is unreachable, the tool falls back to the shared Overpass servers, which are much slower when busy.
 

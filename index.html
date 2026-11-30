@@ -53,6 +53,9 @@ details summary{cursor:pointer;color:#d6dae0}
 details ul{margin:6px 0 0;padding-left:18px}
 .fname{color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px}
 .addr{display:flex;gap:8px;align-items:center;margin:0 0 8px}.addr input{flex:1}.pin{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--hot);color:#fff;font-size:12px;font-weight:700}
+.coffee{display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:9px 14px;border-radius:9px;background:#ffdd00;color:#111;font-weight:700;font-size:14px;text-decoration:none;min-height:40px}
+.coffee:hover{filter:brightness(1.05)}
+.coffee:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
 .status{font-size:13px;color:var(--sun);margin-top:8px;min-height:1.2em}
 .info{font-size:13px;color:#cfd4da;background:#0f1115;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:10px}
 .stage{display:grid;grid-template-rows:minmax(260px,40vh) auto;min-width:0}
@@ -164,8 +167,10 @@ footer a{color:var(--mute)}
     <div class="bar"><i id="prog"></i></div>
     <div class="status" id="estat"></div>
     <p class="hint"><b>Render full video</b> builds the whole MP4 frame by frame, usually several times faster than real time. You don't need to watch it. Key out the green in your editor. <b>Record in real time</b> is only needed for a transparent WebM.</p>
+    <a class="coffee" href="https://buymeacoffee.com/miki50" target="_blank" rel="noopener">☕ Buy me a coffee</a>
+    <p class="hint">The tool is free. If it saved you time, a coffee keeps it going.</p>
   </section>
-  <footer>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL) · Tiles <a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://openmaptiles.org">OpenMapTiles</a> · Routing by OSRM · Tiles © Esri · Fan-made, not affiliated with Rockstar Games.</footer>
+  <footer>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL) · Tiles <a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://openmaptiles.org">OpenMapTiles</a> · Routing by OSRM · Tiles © Esri · Fan-made, not affiliated with Rockstar Games. · <a href="https://github.com/Mustafak50/GTA-VI-Style-Minimap-Maker">Source on GitHub</a> · <a href="https://buymeacoffee.com/miki50">☕ Buy me a coffee</a></footer>
 </aside>
 <div class="stage">
   <div id="map"></div>
