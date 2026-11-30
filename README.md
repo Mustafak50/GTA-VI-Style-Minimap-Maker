@@ -4,7 +4,12 @@ Turn your real driving route into an animated, 3D, **GTA 6-inspired minimap over
 
 ### ▶ [Open the tool](https://mustafak50.github.io/GTA-VI-Style-Minimap-Maker/)
 
-<p align="center"><img src="demo.gif" alt="Animated minimap crossing the Bosphorus on the 15 July Martyrs Bridge, night theme" width="480"></p>
+<table align="center">
+  <tr>
+    <td align="center"><img src="demo.gif" alt="Animated minimap crossing the Bosphorus on the 15 July Martyrs Bridge, night theme" width="400"><br><sub>Night drive across the Bosphorus</sub></td>
+    <td align="center"><img src="demo-turn.gif" alt="Animated minimap with the next-turn box counting down to a right turn at the Kavacık interchange" width="400"><br><sub>Next-turn box at an interchange</sub></td>
+  </tr>
+</table>
 
 > Fan-made tool. It isn't affiliated with or endorsed by Rockstar Games or Take-Two, and it doesn't use any game assets. The look is recreated from scratch with OpenStreetMap data.
 
