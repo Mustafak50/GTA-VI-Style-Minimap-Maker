@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GTA VI Style Minimap Maker</title>
+<meta name="description" content="Turn your real driving route into an animated 3D GTA 6-inspired minimap overlay for your videos. Day and night themes, dynamic zoom, sea, fast video export.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/webm-muxer@5.1.4/build/webm-muxer.js"></script>
+<style>
+:root{--bg:#0f1115;--panel:#171a20;--line:#2a2f38;--ink:#eef0f3;--mute:#9aa3ae;--pink:#f49ac9;--hot:#ff3d9a;--sun:#ffb36b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Inter Tight",system-ui,sans-serif}
+header{padding:16px 22px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#2a1030,#0f1115 45%,#10222c);display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.01em}
+header h1 span{color:var(--pink)}
+header p{margin:2px 0 0;color:var(--mute);font-size:14px}
+header a{color:var(--mute);font-size:13px}
+main{display:grid;grid-template-columns:370px minmax(0,1fr);min-height:calc(100vh - 80px)}
+aside{border-right:1px solid var(--line);background:var(--panel);overflow-y:auto;max-height:calc(100vh - 80px)}
+section{padding:16px 18px;border-bottom:1px solid var(--line)}
+h2{margin:0 0 10px;font-size:15px;font-weight:700}
+h2 b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--hot);color:#fff;font-size:12px;margin-right:8px}
+label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0;font-size:14px;color:#d6dae0}
+label.chk{justify-content:flex-start}
+label output{color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums;min-width:46px;text-align:right}
+input[type=range]{width:130px;accent-color:var(--hot)}
+input[type=number],input[type=text],select,textarea{background:#0f1115;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:14px}
+textarea{width:100%;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+input[type=number]{width:90px}
+input[type=color]{width:40px;height:30px;border:0;background:none;padding:0}
+input[type=checkbox],input[type=radio]{accent-color:var(--hot);width:17px;height:17px}
+button{background:#232832;color:var(--ink);border:1px solid #343b47;border-radius:9px;padding:9px 13px;font:600 14px "Inter Tight",sans-serif;cursor:pointer;min-height:40px}
+button:hover{border-color:#4a5262}
+button.primary{background:var(--hot);border-color:var(--hot);color:#fff}
+button.primary:hover{filter:brightness(1.08)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{flex:1}
+.tabs button[aria-pressed=true]{background:#3a1a2c;border-color:var(--hot)}
+.hint{color:var(--mute);font-size:13px;margin:6px 0 0}
+.hint code{color:#d6dae0}
+details{margin-top:8px;font-size:13px;color:var(--mute)}
+details summary{cursor:pointer;color:#d6dae0}
+details ul{margin:6px 0 0;padding-left:18px}
+.fname{color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px}
+.addr{display:flex;gap:8px;align-items:center;margin:0 0 8px}.addr input{flex:1}.pin{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--hot);color:#fff;font-size:12px;font-weight:700}
+.status{font-size:13px;color:var(--sun);margin-top:8px;min-height:1.2em}
+.info{font-size:13px;color:#cfd4da;background:#0f1115;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:10px}
+.stage{display:grid;grid-template-rows:minmax(260px,40vh) auto;min-width:0}
+#map{background:#111}
+.preview{padding:18px;display:flex;flex-direction:column;align-items:center;gap:12px;background:radial-gradient(circle at 50% 0,#1b1f27,#0f1115)}
+.canvas-wrap{background-color:#1a1d22;background-image:linear-gradient(45deg,#22262c 25%,transparent 25%),linear-gradient(-45deg,#22262c 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#22262c 75%),linear-gradient(-45deg,transparent 75%,#22262c 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0;border-radius:12px;padding:6px;max-width:100%}
+#cv{display:block;max-width:100%;height:auto;max-height:52vh}
+.player{display:flex;gap:10px;align-items:center;width:min(720px,100%)}
+.player input{flex:1;width:auto}
+#tlabel{font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px;white-space:nowrap}
+#hud{font-variant-numeric:tabular-nums;color:var(--mute);font-size:12px;min-height:1.2em}
+.bar{height:6px;background:#262b33;border-radius:4px;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;width:0;background:var(--hot)}
+a.dl{color:var(--pink);font-weight:700}
+footer{padding:14px 18px;color:var(--mute);font-size:12px}
+footer a{color:var(--mute)}
+@media(max-width:900px){main{grid-template-columns:1fr}aside{max-height:none;border-right:0}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>GTA VI Style <span>Minimap</span> Maker</h1>
+  </div>
+  <a href="#help" id="helpLink">Supported files</a>
+</header>
+<main>
+<aside>
+  <section>
+    <h2><b>1</b>Route</h2>
+    <div class="tabs">
+      <button id="tabDraw" aria-pressed="true">Create Route</button>
+      <button id="tabFile" aria-pressed="false">Import Route</button>
+    </div>
+    <div id="paneFile" hidden>
+      <div class="row"><button id="fileBtn" type="button">Choose route file…</button><span class="fname" id="fileName">No file chosen</span></div><input id="file" type="file" hidden accept=".gpx,.kml,.kmz,.geojson,.json,.tcx,.csv,.txt,.nmea,.log">
+      <p class="hint">GPX, KML, KMZ, GeoJSON, TCX, CSV or NMEA. Files with timestamps follow your real speed.</p>
+      <details id="help"><summary>Which files work and how to get them</summary>
+        <ul>
+          <li><b>GPX 1.0 / 1.1</b> (.gpx): tracks (<code>trkpt</code>), routes (<code>rtept</code>) or just waypoints. From Strava, Geo Tracker, GPX Logger, Garmin, dashcam and GoPro tools.</li>
+          <li><b>KML 2.2</b> (.kml) and <b>KMZ</b> (.kmz, zipped KML): <code>LineString</code> or <code>gx:Track</code>. From Google My Maps, Google Earth.</li>
+          <li><b>GeoJSON</b> (.geojson / .json, RFC 7946): <code>LineString</code> or <code>MultiLineString</code>. Times from <code>properties.coordTimes</code> if present.</li>
+          <li><b>TCX</b> (.tcx, Garmin Training Center v2): <code>Trackpoint</code> with position and time.</li>
+          <li><b>CSV / TXT</b>: header with latitude and longitude columns (<code>lat</code>, <code>lon</code>/<code>lng</code>), optional <code>time</code> (ISO date or Unix seconds/ms).</li>
+          <li><b>NMEA 0183</b> (.nmea, .log, .txt): <code>$GPRMC</code>/<code>$GNRMC</code> or <code>$GPGGA</code> lines from dashcams and GPS receivers.</li>
+          <li>Only points, no line? They're treated as stops and connected along the roads.</li>
+          <li>FIT, GoPro MP4 and others: convert to GPX first (see README).</li>
+        </ul>
+      </details>
+    </div>
+    <div id="paneDraw">
+      <label class="addr" for="addrA"><span class="pin">1</span><input id="addrA" type="text" placeholder="Start address or place" autocomplete="off"></label>
+      <label class="addr" for="addrB"><span class="pin">2</span><input id="addrB" type="text" placeholder="Destination address or place" autocomplete="off"></label>
+      <div class="row" style="margin-top:8px"><button class="primary" id="mkRoute">Create route</button><button id="undo">Undo stop</button><button id="clear">Clear</button></div>
+      <p class="hint">Type an address, a place name or coordinates (<code>41.0369, 28.9850</code>). The route follows the roads. To pass through a specific street, click the map to add a stop along the way. Drag any stop to move it, right-click to remove it.</p>
+    </div>
+    <div class="info" id="rinfo">No route yet.</div>
+  </section>
+  <section>
+    <h2><b>2</b>Map data</h2>
+    <div class="row"><button class="primary" id="loadOsm" disabled>Load roads &amp; buildings</button><button id="saveOsm" disabled>Save map data</button></div>
+    <div class="row" style="margin-top:10px"><button id="osmBtn" type="button">Load saved map data…</button><span class="fname" id="osmName">No file chosen</span></div><input id="osmFile" type="file" hidden accept=".json">
+    <p class="hint">Streets, buildings, parks, rivers, lakes and sea from OpenStreetMap, downloaded in parts. Load again after raising "Zoom when fast".</p>
+    <div class="status" id="ostat"></div>
+  </section>
+  <section>
+    <h2><b>3</b>Timing</h2>
+    <label class="chk"><input type="radio" name="tmode" value="const" checked> Fixed length, steady speed</label>
+    <label class="chk"><input type="radio" name="tmode" value="gpx" id="tgpx" disabled> Real timing (from file or checkpoints)</label>
+    <label>Drive length in video (s) <input id="dur" type="number" min="3" step="1" value="60"></label>
+    <label>Playback speed (×) <input id="spd" type="number" min="0.1" step="0.1" value="1"></label>
+    <label>Wait before moving (s) <input id="offset" type="number" min="0" step="0.5" value="0"></label>
+    <details><summary>Sync to your video with checkpoints</summary>
+      <p class="hint">One line per moment in your video: time, then latitude, longitude. Times can be <code>mm:ss</code>, <code>mm.ss</code> or <code>h:mm:ss</code>.</p>
+      <textarea id="cps" rows="6" placeholder="00:00 41.107083, 29.014915&#10;01:43 41.095465, 29.005631&#10;03:20 41.084699, 29.011921"></textarea>
+      <div class="row" style="margin-top:8px"><button id="applyCps" disabled>Apply checkpoints</button><button id="dlGpx" disabled>Download timed GPX</button></div>
+      <div class="status" id="cstat"></div>
+    </details>
+  </section>
+  <section>
+    <h2><b>4</b>Look</h2>
+    <label>Theme <select id="theme"><option value="night">Night</option><option value="day">Day</option></select></label>
+    <label>Route colour <span class="row"><select id="rpreset"><option value="#f49ac9">Story pink</option><option value="#5fe3d2">Waypoint cyan</option><option value="#f4d35e">Yellow</option><option value="custom">Custom</option></select><input id="rcol" type="color" value="#f49ac9"></span></label>
+    <label>Units <select id="units"><option value="km">m / km</option><option value="mi">ft / mi</option></select></label>
+    <label>Minimap width <span class="row"><input id="size" type="range" min="360" max="960" step="10" value="600"><output id="o_size"></output></span></label>
+    <label>Map opacity <span class="row"><input id="opacity" type="range" min="40" max="100" step="5" value="100"><output id="o_opacity"></output></span></label>
+    <label>Buildings <select id="b3d"><option value="flat">Flat</option><option value="low" selected>Low (game-like)</option><option value="tall">Tall</option></select></label>
+    <label class="chk"><input id="north" type="checkbox" checked> North marker</label>
+    <label class="chk"><input id="dist" type="checkbox" checked> Distance to destination</label>
+    <label>Next-turn box <select id="turnbox"><option value="off" selected>Off</option><option value="always">Always on</option><option value="near" id="nearOpt">Only within 1 km</option></select></label>
+    <label class="chk"><input id="street" type="checkbox"> Street name (not in the game)</label>
+  </section>
+  <section>
+    <h2><b>5</b>Camera</h2>
+    <label class="chk"><input id="dyn" type="checkbox" checked> Dynamic zoom (follows speed)</label>
+    <label>Zoom when slow <span class="row"><input id="zslow" type="range" min="80" max="500" step="10" value="170"><output id="o_zslow"></output></span></label>
+    <label>Zoom when fast <span class="row"><input id="zfast" type="range" min="120" max="900" step="10" value="380"><output id="o_zfast"></output></span></label>
+    <label>Tilt <span class="row"><input id="tilt" type="range" min="20" max="80" step="1" value="33"><output id="o_tilt"></output></span></label>
+    <p class="hint">Slow ≈ 20 km/h, fast ≈ 100 km/h. At speed the camera pulls back and looks down 15° more steeply.</p>
+  </section>
+  <section>
+    <h2><b>6</b>Export</h2>
+    <label>Background <select id="bg"><option value="#00ff00">Green screen</option><option value="#000000">Black</option><option value="#ff00ff">Magenta</option><option value="none">Transparent (real-time WebM only)</option></select></label>
+    <label>Frame rate <select id="fps"><option>30</option><option>60</option><option>25</option><option>24</option></select></label>
+    <label>Quality <select id="scale"><option value="1">1× (small)</option><option value="2" selected>2× (sharp)</option></select></label>
+    <label>Bitrate <select id="mbps"><option value="6" selected>6 Mbps</option><option value="10">10 Mbps</option><option value="16">16 Mbps</option></select></label>
+    <div class="row"><button class="primary" id="fast" disabled>Render full video</button><button id="cancel" hidden>Cancel</button></div>
+    <div class="row" style="margin-top:8px"><button id="exp" disabled>Record in real time</button><button id="png" disabled>Save PNG frame</button></div>
+    <div class="bar"><i id="prog"></i></div>
+    <div class="status" id="estat"></div>
+    <p class="hint"><b>Render full video</b> builds the whole MP4 frame by frame, usually several times faster than real time. You don't need to watch it. Key out the green in your editor. <b>Record in real time</b> is only needed for a transparent WebM.</p>
+  </section>
+  <footer>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL) via Overpass API · Routing by OSRM · Tiles © Esri · Fan-made, not affiliated with Rockstar Games.</footer>
+</aside>
+<div class="stage">
+  <div id="map"></div>
+  <div class="preview">
+    <div class="canvas-wrap"><canvas id="cv" width="1288" height="756"></canvas></div>
+    <div class="player"><button id="play" disabled>▶ Play</button><input id="scrub" type="range" min="0" max="10" step="0.01" value="0"><span id="tlabel">0:00 / 0:00</span></div>
+    <div id="hud"></div>
+  </div>
+</div>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+const RE=6378137,DEG=Math.PI/180,FONT='"Inter Tight",system-ui,sans-serif';
+const S={ll:null,P:null,D:null,T:null,L:0,man:[],osm:null,lat0:0,lon0:0,wps:[],steps:null,stCache:{}};
+const HW={motorway:[11,6],trunk:[11,5],primary:[11,4],secondary:[9.5,3],tertiary:[8.5,2],unclassified:[7,1],residential:[7,1],living_street:[6,1],road:[7,1],service:[4.5,0],motorway_link:[7,5],trunk_link:[7,5],primary_link:[7,4],secondary_link:[7,3],tertiary_link:[6.5,2]};
+/* palettes sampled from the in-game minimap */
+const THEMES={
+  night:{fog:'#101227',ground:'#1b1d3b',park:'#1e4643',water:'#3d408c',road:['#3e3f57','#4b4c64','#55566e','#5f6078','#686981','#74758c','#7d7e94'],roof:'#2a2d4c',wallD:'#16182f',wallL:'#23264a',border:'rgba(232,226,244,.78)',text:'rgba(255,255,255,.82)'},
+  day:{fog:'#a9adb3',ground:'#9fa3a9',park:'#8ba583',water:'#4a83a3',road:['#b5b7bb','#bbbdc1','#bfc1c5','#c3c5c9','#c8cacd','#cdcfd2','#d2d4d7'],roof:'#7a879e',wallD:'#4a566c',wallL:'#64708a',border:'rgba(255,255,255,.7)',text:'rgba(255,255,255,.9)'}};
+const TH=()=>THEMES[$('theme').value]||THEMES.night;
+const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const mix=(a,b,f)=>[0,1,2].map(i=>Math.round(a[i]+(b[i]-a[i])*f));
+
+/* ---------- geometry ---------- */
+const proj=(lat,lon)=>[(lon-S.lon0)*DEG*RE*Math.cos(S.lat0*DEG),(lat-S.lat0)*DEG*RE];
+const unproj=(x,y)=>[y/RE/DEG+S.lat0,x/(RE*Math.cos(S.lat0*DEG))/DEG+S.lon0];
+const angDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
+const same=(a,b)=>Math.abs(a[0]-b[0])<.05&&Math.abs(a[1]-b[1])<.05;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function idxAt(arr,v){let lo=0,hi=arr.length-1;if(hi<1)return 0;if(v<=arr[0])return 0;if(v>=arr[hi])return hi-1;while(hi-lo>1){const m=(lo+hi)>>1;if(arr[m]<=v)lo=m;else hi=m;}return lo;}
+function posAt(s){const P=S.P,D=S.D;if(P.length===1)return P[0];s=clamp(s,0,S.L);const i=idxAt(D,s),d=D[i+1]-D[i],f=d>0?(s-D[i])/d:0;return[P[i][0]+(P[i+1][0]-P[i][0])*f,P[i][1]+(P[i+1][1]-P[i][1])*f];}
+function headingAt(s){let vx=0,vy=0;for(let o=-45;o<=65;o+=2.5){const w=1-Math.abs(o-10)/57.5;if(w<=0)continue;const a=posAt(s+o),b=posAt(s+o+2.5);vx+=(b[0]-a[0])*w;vy+=(b[1]-a[1])*w;}return Math.hypot(vx,vy)<1e-3?Math.PI/2:Math.atan2(vy,vx);}
+function bbox(g){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of g){if(p[0]<a)a=p[0];if(p[1]<b)b=p[1];if(p[0]>c)c=p[0];if(p[1]>d)d=p[1];}return[a,b,c,d];}
+const hav=(a,b)=>{const p1=a.lat*DEG,p2=b.lat*DEG,dp=p2-p1,dl=(b.lon-a.lon)*DEG;return 2*6371000*Math.asin(Math.sqrt(Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2));};
+
+/* ---------- route ---------- */
+function setRoute(pts,steps,fit,keepWorld){
+  pts=pts.filter((p,i)=>i===0||p.lat!==pts[i-1].lat||p.lon!==pts[i-1].lon||(Number.isFinite(p.t)&&p.t!==pts[i-1].t));
+  if(pts.length<2){S.P=null;updateInfo();draw(0);return;}
+  if(!keepWorld){let a=90,b=180,c=-90,d=-180;for(const p of pts){a=Math.min(a,p.lat);c=Math.max(c,p.lat);b=Math.min(b,p.lon);d=Math.max(d,p.lon);}S.lat0=(a+c)/2;S.lon0=(b+d)/2;}
+  S.ll=pts;S.P=pts.map(p=>proj(p.lat,p.lon));
+  S.D=[0];for(let i=1;i<S.P.length;i++)S.D.push(S.D[i-1]+Math.hypot(S.P[i][0]-S.P[i-1][0],S.P[i][1]-S.P[i-1][1]));
+  S.L=S.D[S.D.length-1];
+  S.T=pts.every(p=>Number.isFinite(p.t))?pts.map(p=>p.t-pts[0].t):null;
+  if(S.T){for(let i=1;i<S.T.length;i++)if(S.T[i]<S.T[i-1])S.T[i]=S.T[i-1];if(S.T[S.T.length-1]<=0)S.T=null;}
+  if(!keepWorld){S.steps=steps||null;S.man=steps?osrmTurns(steps):geoTurns();S.man.push({s:S.L,label:'Arrive',dir:'arrive'});
+    clearWorld();$('ostat').textContent='Route ready: load map data to see streets, buildings and water.';}
+  S.stCache={};
+  routeLine.setLatLngs(pts.map(p=>[p.lat,p.lon]));
+  if(fit)map.fitBounds(routeLine.getBounds(),{padding:[30,30]});
+  $('tgpx').disabled=!S.T;if(!S.T&&$('tgpx').checked)document.querySelector('input[value=const]').checked=true;
+  if(S.T)$('tgpx').checked=true;
+  updateInfo();setT(0);
+}
+function geoTurns(){const out=[];const L=S.L;
+  const hd=x=>{const p=posAt(x),q2=posAt(x+15);return Math.atan2(q2[1]-p[1],q2[0]-p[0]);};
+  const turnAt=x=>angDiff(hd(x+25),hd(x-40));
+  let s=45;
+  while(s<L-45){const d=turnAt(s);
+    if(Math.abs(d)>50*DEG){let best=s,bd=d;for(let x=s;x<Math.min(s+60,L-45);x+=3){const dd=turnAt(x);if(Math.abs(dd)>Math.abs(bd)){bd=dd;best=x;}}
+      const side=bd>0?'left':'right',ab=Math.abs(bd);
+      out.push(ab>150*DEG?{s:best,label:'U-Turn',dir:'uturn'}:ab<75*DEG?{s:best,label:'Keep '+(bd>0?'Left':'Right'),dir:'slight-'+side}:{s:best,label:'Turn '+(bd>0?'Left':'Right'),dir:side});s=best+80;}
+    else s+=4;}
+  return out;}
+async function matchTurns(){if(!S.P||S.steps)return;const id=S.L;
+  const n=Math.min(90,Math.max(2,Math.ceil(S.L/60))),pts=[];for(let i=0;i<n;i++){const p=posAt(S.L*i/(n-1)),ll=unproj(p[0],p[1]);pts.push(ll[1].toFixed(6)+','+ll[0].toFixed(6));}
+  try{const r=await fetch(`https://router.project-osrm.org/match/v1/driving/${pts.join(';')}?steps=true&overview=false&tidy=true&gaps=ignore&radiuses=${pts.map(()=>25).join(';')}`);const j=await r.json();
+    if(j.code!=='Ok'||id!==S.L)return;const steps=j.matchings.flatMap(m=>m.legs.flatMap(l=>l.steps));const man=osrmTurns(steps).filter((m,i,a)=>!i||m.s-a[i-1].s>40);
+    if(man.length){S.man=man.concat([{s:S.L,label:'Arrive',dir:'arrive'}]);updateInfo();draw(curT);}}catch(e){console.warn('match',e);}}
+function osrmTurns(steps){const out=[];let from=0;const cap=w=>w[0].toUpperCase()+w.slice(1);
+  for(const st of steps){const m=st.maneuver,t=m.type,mod=m.modifier||'';
+    if(t==='depart'||t==='arrive'||t==='new name')continue;if((t==='continue'||t==='notification')&&(mod==='straight'||!mod))continue;
+    const p=proj(m.location[1],m.location[0]);let bi=from,bd=1e18;
+    for(let i=from;i<S.P.length;i++){const d=(S.P[i][0]-p[0])**2+(S.P[i][1]-p[1])**2;if(d<bd){bd=d;bi=i;}if(d>bd+4e6&&i>bi+50)break;}
+    from=bi;const side=mod.includes('left')?'left':'right';let label,dir;
+    if(t.includes('roundabout')||t==='rotary'){label='Roundabout';dir='round';}
+    else if(mod==='uturn'){label='U-Turn';dir='uturn';}
+    else if(mod==='straight'){label='Continue';dir='straight';}
+    else if(t==='on ramp'){label='Take Ramp';dir='slight-'+side;}
+    else if(t==='off ramp'){label='Exit '+cap(side);dir='slight-'+side;}
+    else if(t==='merge'){label='Merge';dir='slight-'+side;}
+    else if(t==='fork'||mod.startsWith('slight')){label='Keep '+cap(side);dir='slight-'+side;}
+    else{label='Turn '+cap(side);dir=side;}
+    out.push({s:S.D[bi],label,dir});}
+  return out;}
+function updateInfo(){
+  const has=!!S.P;['loadOsm','exp','png','play','fast','applyCps','dlGpx'].forEach(id=>$(id).disabled=!has);
+  if(!has){$('rinfo').textContent=S.wps.length===1?'Add at least one more stop.':'No route yet.';return;}
+  const km=S.L/1000;let t=`Route: ${km.toFixed(2)} km (${(km*0.621371).toFixed(2)} mi), ${S.ll.length} points.`;
+  t+=S.T?` Real timing: ${fmtClock(S.T[S.T.length-1])}.`:' No timestamps: steady speed (or add checkpoints).';
+  $('rinfo').textContent=t;}
+
+/* ---------- file import ---------- */
+function parseTime(v){if(v==null||v==='')return NaN;const s=String(v).trim();if(/^\d+(\.\d+)?$/.test(s)){const n=+s;return n>1e12?n/1000:n>1e9?n:NaN;}const d=Date.parse(s.includes('T')||!/\d{4}-\d\d-\d\d \d/.test(s)?s:s.replace(' ','T'));return Number.isFinite(d)?d/1000:NaN;}
+function parseXML(text){const doc=new DOMParser().parseFromString(text,'application/xml');if(doc.getElementsByTagName('parsererror').length)throw new Error('The file is not valid XML.');
+  const tag=(n,el)=>[...(el||doc).getElementsByTagNameNS('*',n)];
+  const root=doc.documentElement.localName.toLowerCase();
+  if(root==='gpx'){let pts=tag('trkpt');if(!pts.length)pts=tag('rtept');
+    const conv=p=>{const te=tag('time',p)[0];return{lat:+p.getAttribute('lat'),lon:+p.getAttribute('lon'),t:te?parseTime(te.textContent):NaN};};
+    if(pts.length>1)return{pts:pts.map(conv)};const w=tag('wpt').map(conv);if(w.length>1)return{stops:w};throw new Error('No track, route or waypoints found in this GPX.');}
+  if(root==='trainingcenterdatabase'){const pts=tag('Trackpoint').map(tp=>{const la=tag('LatitudeDegrees',tp)[0],lo=tag('LongitudeDegrees',tp)[0],ti=tag('Time',tp)[0];return la&&lo?{lat:+la.textContent,lon:+lo.textContent,t:ti?parseTime(ti.textContent):NaN}:null;}).filter(Boolean);
+    if(pts.length>1)return{pts};throw new Error('No positions found in this TCX.');}
+  if(root==='kml'){const tracks=tag('Track');let pts=[];
+    for(const tr of tracks){const wh=tag('when',tr),co=tag('coord',tr);co.forEach((c,i)=>{const[lon,lat]=c.textContent.trim().split(/\s+/).map(Number);pts.push({lat,lon,t:wh[i]?parseTime(wh[i].textContent):NaN});});}
+    if(pts.length>1)return{pts};
+    for(const ls of tag('LineString')){const c=tag('coordinates',ls)[0];if(!c)continue;for(const s of c.textContent.trim().split(/\s+/)){const[lon,lat]=s.split(',').map(Number);pts.push({lat,lon,t:NaN});}}
+    if(pts.length>1)return{pts};
+    const stops=tag('Point').map(p=>{const c=tag('coordinates',p)[0];if(!c)return null;const[lon,lat]=c.textContent.trim().split(',').map(Number);return{lat,lon};}).filter(Boolean);
+    if(stops.length>1)return{stops};throw new Error('No LineString, gx:Track or points found in this KML.');}
+  throw new Error('Unknown XML format: '+root);}
+function parseGeoJSON(j){const lines=[],stops=[];
+  const walk=(o,props)=>{if(!o)return;if(o.type==='FeatureCollection')o.features.forEach(f=>walk(f));else if(o.type==='Feature')walk(o.geometry,o.properties||{});
+    else if(o.type==='GeometryCollection')o.geometries.forEach(g=>walk(g,props));
+    else if(o.type==='LineString')lines.push({c:o.coordinates,t:(props&&(props.coordTimes||props.times))||null});
+    else if(o.type==='MultiLineString')o.coordinates.forEach((c,i)=>{const tt=props&&(props.coordTimes||props.times);lines.push({c,t:Array.isArray(tt)&&Array.isArray(tt[i])?tt[i]:null});});
+    else if(o.type==='Point')stops.push({lat:o.coordinates[1],lon:o.coordinates[0]});};
+  walk(j);
+  if(lines.length){const pts=[];for(const l of lines)l.c.forEach((c,i)=>pts.push({lat:c[1],lon:c[0],t:l.t&&l.t[i]!=null?parseTime(l.t[i]):NaN}));if(pts.length>1)return{pts};}
+  if(stops.length>1)return{stops};throw new Error('No LineString found in this GeoJSON.');}
+function parseCSV(text){const rows=text.split(/\r?\n/).filter(r=>r.trim());if(rows.length<2)throw new Error('Not enough rows in this file.');
+  const dl=[',',';','\t'].sort((a,b)=>rows[0].split(b).length-rows[0].split(a).length)[0];
+  const split=r=>r.split(dl).map(s=>s.trim().replace(/^"|"$/g,''));const head=split(rows[0]).map(h=>h.toLowerCase());
+  let la=head.findIndex(h=>/^(lat|latitude)/.test(h)||h.includes('lat')),lo=head.findIndex(h=>/^(lon|lng|long|longitude)/.test(h)||h.includes('lon')||h.includes('lng'));
+  let start=1;if(la<0||lo<0){if(split(rows[0]).every(v=>/^-?[\d.]+$/.test(v)||!v)){la=0;lo=1;start=0;}else throw new Error('Could not find latitude/longitude columns.');}
+  const ti=head.findIndex(h=>/time|timestamp|datetime/.test(h)),di=head.findIndex(h=>h==='date');
+  const pts=[];for(let i=start;i<rows.length;i++){const r=split(rows[i]),lat=parseFloat(r[la]),lon=parseFloat(r[lo]);if(!Number.isFinite(lat)||!Number.isFinite(lon))continue;
+    let t=NaN;if(ti>=0)t=parseTime(di>=0&&di!==ti?r[di]+' '+r[ti]:r[ti]);else if(start===0&&r[2])t=parseTime(r[2]);pts.push({lat,lon,t});}
+  if(pts.length<2)throw new Error('No coordinates found in this CSV.');return{pts};}
+function parseNMEA(text){const c=(v,h)=>{if(!v)return NaN;const d=v.indexOf('.');const deg=parseFloat(v.slice(0,d-2)),min=parseFloat(v.slice(d-2));let x=deg+min/60;return h==='S'||h==='W'?-x:x;};
+  const rmc=[],gga=[];for(const line of text.split(/\r?\n/)){const l=line.trim().split('*')[0],f=l.split(',');
+    if(/^\$G[PNLA]RMC$/.test(f[0])&&f[2]==='A'){const tm=f[1],dt=f[9];if(!tm||!dt||dt.length<6)continue;
+      const t=Date.UTC(2000+ +dt.slice(4,6),+dt.slice(2,4)-1,+dt.slice(0,2),+tm.slice(0,2),+tm.slice(2,4),parseFloat(tm.slice(4)))/1000;rmc.push({lat:c(f[3],f[4]),lon:c(f[5],f[6]),t});}
+    else if(/^\$G[PNLA]GGA$/.test(f[0])&&+f[6]>0){const tm=f[1];gga.push({lat:c(f[2],f[3]),lon:c(f[4],f[5]),t:+tm.slice(0,2)*3600+ +tm.slice(2,4)*60+parseFloat(tm.slice(4))});}}
+  let pts=rmc.length>1?rmc:gga;if(pts===gga){let add=0;for(let i=1;i<pts.length;i++){if(pts[i].t+add<pts[i-1].t-43200)add+=86400;pts[i].t+=add;}}
+  pts=pts.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon));if(pts.length<2)throw new Error('No valid RMC/GGA fixes in this NMEA file.');return{pts};}
+async function readRouteFile(f){const name=f.name.toLowerCase();
+  if(name.endsWith('.fit'))throw new Error('FIT files are binary. Convert them to GPX first (Garmin Connect export, GPSBabel or an online converter).');
+  if(name.endsWith('.kmz')){if(typeof JSZip==='undefined')throw new Error('KMZ support could not load. Unzip the KMZ and import the doc.kml inside.');
+    const zip=await JSZip.loadAsync(f);const k=Object.keys(zip.files).find(n=>n.toLowerCase().endsWith('.kml'));if(!k)throw new Error('No .kml file inside this KMZ.');return parseXML(await zip.file(k).async('string'));}
+  const text=await f.text(),t=text.replace(/^﻿/,'').trimStart();
+  if(t.startsWith('{')||t.startsWith('['))return parseGeoJSON(JSON.parse(t));
+  if(t.startsWith('<'))return parseXML(t);
+  if(/\$G[PNLA](RMC|GGA),/.test(text))return parseNMEA(text);
+  return parseCSV(t);}
+
+/* ---------- checkpoints ---------- */
+function parseCps(text){const out=[],bad=[];
+  text.split(/\r?\n/).forEach((line,n)=>{const s=line.trim();if(!s)return;
+    const m=s.match(/^(\d{1,2})[:.](\d{1,2})(?:[:.](\d{1,2}))?\s+(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/);
+    if(!m){bad.push(n+1);return;}const t=m[3]!==undefined?(+m[1])*3600+(+m[2])*60+(+m[3]):(+m[1])*60+(+m[2]);out.push({t,lat:+m[4],lon:+m[5]});});
+  return{cps:out,bad};}
+function applyCheckpoints(){if(!S.P)return;const{cps,bad}=parseCps($('cps').value);
+  if(cps.length<2){$('cstat').textContent='Add at least two lines like "01:43 41.0954, 29.0056".';return;}
+  const pts=S.ll.map(p=>({lat:p.lat,lon:p.lon}));let from=0;const anchors=[],warn=[];
+  for(const c of cps){let bi=from,bd=1e18;for(let i=from;i<pts.length;i++){const d=hav(pts[i],c);if(d<bd){bd=d;bi=i;}}
+    if(anchors.length&&c.t<=anchors[anchors.length-1].t){warn.push(fmtClock(c.t)+' skipped (not later than the previous time)');continue;}
+    if(bd>250)warn.push(fmtClock(c.t)+` is ${Math.round(bd)} m from the route`);anchors.push({i:bi,t:c.t});from=bi;}
+  if(anchors.length<2){$('cstat').textContent='Need at least two usable checkpoints.';return;}
+  const D=S.D,out=[];const v0=(D[anchors[1].i]-D[anchors[0].i])/(anchors[1].t-anchors[0].t)||10;
+  if(anchors[0].i>0)anchors.unshift({i:0,t:Math.max(0,anchors[0].t-D[anchors[0].i]/Math.max(v0,1))});
+  const la=anchors[anchors.length-1],lb=anchors[anchors.length-2];const v1=(D[la.i]-D[lb.i])/(la.t-lb.t)||10;
+  if(la.i<pts.length-1)anchors.push({i:pts.length-1,t:la.t+(D[pts.length-1]-D[la.i])/Math.max(v1,1)});
+  const spanOf=k=>k<0||k>=anchors.length-1?0:D[anchors[k+1].i]-D[anchors[k].i];
+  for(let k=0;k<anchors.length-1;k++){const A=anchors[k],B=anchors[k+1],span=D[B.i]-D[A.i],last=k===anchors.length-2,T=B.t-A.t;
+    if(span<=0){out.push({lat:pts[A.i].lat,lon:pts[A.i].lon,t:A.t});}
+    else{const ta=(k===0||spanOf(k-1)<=0)?Math.min(6,T/3):0,td=(last||spanOf(k+1)<=0)?Math.min(5,T/3):0,v=span/(T-ta/2-td/2),da=v*ta/2,dd=span-v*td/2;
+      const tOf=d=>d<da?Math.sqrt(2*d*ta/v):d<=dd?d/v+ta/2:T-Math.sqrt(Math.max(0,2*(span-d)*td/v));
+      for(let i=A.i;i<B.i;i++){const d0=D[i]-D[A.i],d1=D[i+1]-D[A.i];out.push({lat:pts[i].lat,lon:pts[i].lon,t:A.t+tOf(d0)});
+        if(d0<da||d1>dd){const n=Math.ceil(d1-d0);for(let j=1;j<n;j++){const fr=j/n;out.push({lat:pts[i].lat+(pts[i+1].lat-pts[i].lat)*fr,lon:pts[i].lon+(pts[i+1].lon-pts[i].lon)*fr,t:A.t+tOf(d0+(d1-d0)*fr)});}}}}
+    if(last)out.push({lat:pts[B.i].lat,lon:pts[B.i].lon,t:B.t});}
+  const base=Date.UTC(2026,0,1)/1000;out.forEach(p=>p.t+=base);
+  setRoute(out,null,false,true);
+  $('cstat').textContent=`Applied ${anchors.length} timing points. `+(bad.length?`Could not read line(s) ${bad.join(', ')}. `:'')+warn.join('; ');}
+function timedGPX(){const esc=s=>String(s);const lines=['<?xml version="1.0" encoding="UTF-8"?>','<gpx version="1.1" creator="GTA VI Style Minimap Maker" xmlns="http://www.topografix.com/GPX/1/1">','<trk><name>Route</name><trkseg>'];
+  S.ll.forEach((p,i)=>lines.push(`<trkpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}">`+(S.T?`<time>${new Date((S.ll[0].t+S.T[i])*1000).toISOString()}</time>`:'')+'</trkpt>'));
+  lines.push('</trkseg></trk>','</gpx>');return esc(lines.join('\n'));}
+
+/* ---------- timing ---------- */
+const useGpx=()=>!!S.T&&document.querySelector('input[name=tmode]:checked').value==='gpx';
+const num=(id,d)=>{const v=parseFloat($(id).value);return Number.isFinite(v)?v:d;};
+function total(){if(!S.P)return 1;const off=Math.max(0,num('offset',0));return off+(useGpx()?S.T[S.T.length-1]/Math.max(.1,num('spd',1)):Math.max(1,num('dur',60)))+1.5;}
+function sAt(t){const tt=t-Math.max(0,num('offset',0));if(tt<=0)return 0;
+  if(useGpx()){const gt=tt*Math.max(.1,num('spd',1)),T=S.T;if(gt>=T[T.length-1])return S.L;const i=idxAt(T,gt),dt=T[i+1]-T[i];return S.D[i]+(S.D[i+1]-S.D[i])*(dt>0?(gt-T[i])/dt:0);}
+  return Math.min(1,tt/Math.max(1,num('dur',60)))*S.L;}
+function speedAt(t){let sum=0,w=0;for(let o=-4;o<=2;o+=.5){const ww=1-Math.abs(o+1)/4.5;sum+=(sAt(t+o+.5)-sAt(t+o-.5))*ww;w+=ww;}let v=sum/w;if(useGpx())v/=Math.max(.1,num('spd',1));return Math.max(0,v);}
+function fmtClock(x){x=Math.max(0,x);const h=Math.floor(x/3600),m=Math.floor(x%3600/60),s=Math.floor(x%60);return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0');}
+function fmtDist(m){m=Math.max(0,m);if($('units').value==='km')return m<1000?Math.round(m)+' m':(m/1000).toFixed(m<10000?2:1)+' km';const mi=m/1609.344;return mi<0.1?Math.round(m*3.28084/10)*10+' ft':mi.toFixed(mi<10?2:1)+' mi';}
+
+/* ---------- 3D scene ---------- */
+const CAM_FOV=30,CAM_K=1.25,TOP_TAN=Math.tan(CAM_FOV/2*Math.PI/180)*1.56;
+/* how far ahead of the car the top edge of the minimap reaches, for a camera distance D and tilt */
+function aheadDist(D,pdeg){const p=pdeg*Math.PI/180,dep=p-Math.atan(TOP_TAN);if(dep<.03)return D*6;return D*Math.sin(p)/Math.tan(dep)-D*Math.cos(p);}
+const hasGL=typeof THREE!=='undefined';
+let R3,scene,cam,world,ground,routeMesh,mat;
+if(hasGL){try{
+  R3=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R3.setPixelRatio(1);
+  scene=new THREE.Scene();scene.fog=new THREE.Fog(0,300,900);
+  cam=new THREE.PerspectiveCamera(CAM_FOV,1.8,5,8000);
+  ground=new THREE.Mesh(new THREE.PlaneGeometry(30000,30000),new THREE.MeshBasicMaterial({color:0}));ground.rotation.x=-Math.PI/2;scene.add(ground);
+  world=new THREE.Group();scene.add(world);
+  mat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
+  routeMesh=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,depthTest:false,fog:false,side:THREE.DoubleSide}));
+  routeMesh.renderOrder=10;routeMesh.frustumCulled=false;scene.add(routeMesh);
+}catch(e){console.error(e);R3=null;}}
+const GL=()=>hasGL&&!!R3;
+function applyTheme(){if(!GL())return;const th=TH();R3.setClearColor(th.fog,1);scene.fog.color.set(th.fog);ground.material.color.set(th.ground);rebuildAll();}
+let rawEls=null;
+function disposeWorld(){for(const m of [...world.children]){world.remove(m);m.geometry.dispose();if(m.userData.tex){m.userData.tex.dispose();m.material.dispose();}}}
+function clearWorld(){S.osm=null;rawEls=null;if(!GL())return;disposeWorld();}
+const NB=()=>({p:[],c:[],i:[],n:0});
+function vtx(b,x,y,z,col){b.p.push(x,y,z);b.c.push(col[0],col[1],col[2]);return b.n++;}
+function toMesh(b){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3));
+  g.setAttribute('color',new THREE.BufferAttribute(new Uint8Array(b.c),3,true));
+  g.setIndex(b.n>65535?new THREE.Uint32BufferAttribute(b.i,1):new THREE.Uint16BufferAttribute(b.i,1));g.computeBoundingSphere();return new THREE.Mesh(g,mat);}
+function ribbon(b,g,hw,y,col,caps){const n=g.length;if(n<2)return;const Lf=[],Rt=[];
+  for(let i=0;i<n;i++){const p=g[i];let n1=null,n2=null;
+    if(i>0){const a=g[i-1],dx=p[0]-a[0],dy=p[1]-a[1],l=Math.hypot(dx,dy)||1;n1=[-dy/l,dx/l];}
+    if(i<n-1){const c=g[i+1],dx=c[0]-p[0],dy=c[1]-p[1],l=Math.hypot(dx,dy)||1;n2=[-dy/l,dx/l];}
+    let m=n1&&n2?[n1[0]+n2[0],n1[1]+n2[1]]:(n1||n2),k=hw;const ml=Math.hypot(m[0],m[1]);
+    if(ml<1e-6)m=n1;else{m=[m[0]/ml,m[1]/ml];const r=n1||n2;k=hw/Math.max(m[0]*r[0]+m[1]*r[1],.45);}
+    Lf.push(vtx(b,p[0]+m[0]*k,y,-(p[1]+m[1]*k),col));Rt.push(vtx(b,p[0]-m[0]*k,y,-(p[1]-m[1]*k),col));}
+  for(let i=0;i<n-1;i++)b.i.push(Lf[i],Rt[i],Lf[i+1],Rt[i],Rt[i+1],Lf[i+1]);
+  if(caps)for(const p of [g[0],g[n-1]]){const c0=vtx(b,p[0],y,-p[1],col),ids=[];for(let j=0;j<=10;j++){const an=j/10*Math.PI*2;ids.push(vtx(b,p[0]+Math.cos(an)*hw,y,-(p[1]+Math.sin(an)*hw),col));}for(let j=0;j<10;j++)b.i.push(c0,ids[j],ids[j+1]);}}
+function polygon(b,ring,y,col){let r=ring.slice();if(r.length>2&&same(r[0],r[r.length-1]))r.pop();if(r.length<3)return;
+  let tris;try{tris=THREE.ShapeUtils.triangulateShape(r.map(p=>new THREE.Vector2(p[0],p[1])),[]);}catch(e){return;}
+  const base=b.n;for(const p of r)vtx(b,p[0],y,-p[1],col);for(const t of tris)b.i.push(base+t[0],base+t[1],base+t[2]);}
+const LX=-.55,LY=-.83;
+function building(b,ring,H,ROOF,WD,WL){let r=ring.slice();if(r.length>2&&same(r[0],r[r.length-1]))r.pop();if(r.length<3)return;
+  if(THREE.ShapeUtils.isClockWise(r.map(p=>new THREE.Vector2(p[0],p[1]))))r.reverse();
+  polygon(b,r,H,ROOF);
+  for(let i=0;i<r.length;i++){const A=r[i],B=r[(i+1)%r.length],dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1;
+    const col=mix(WD,WL,.5+.5*((dy/l)*LX+(-dx/l)*LY));
+    const a=vtx(b,A[0],0,-A[1],col),c=vtx(b,B[0],0,-B[1],col),d=vtx(b,B[0],H,-B[1],col),e=vtx(b,A[0],H,-A[1],col);b.i.push(a,c,d,a,d,e);}}
+const HF={flat:.02,low:.55,tall:1};
+function buildMeshes(part){if(!GL())return;const CELL=700,cells=new Map(),th=TH();
+  const cell=(bb,kind)=>{const key=Math.floor((bb[0]+bb[2])/2/CELL)+','+Math.floor((bb[1]+bb[3])/2/CELL)+kind;let b=cells.get(key);if(!b){b=NB();cells.set(key,b);}return b;};
+  const hf=HF[$('b3d').value]||.55,PK=hex(th.park),WA=hex(th.water),ROOF=hex(th.roof),WD=hex(th.wallD),WL=hex(th.wallL);
+  for(const a of part.green){const b=cell(a.bb,'a');for(const r of a.rings)polygon(b,r,.12,PK);}
+  for(const a of part.water){const b=cell(a.bb,'a');for(const r of a.rings)polygon(b,r,.16,WA);}
+  for(const w of part.wlines)ribbon(cell(w.bb,'a'),w.g,w.w/2,.16,WA,true);
+  for(const r of part.roads)ribbon(cell(r.bb,'r'),r.g,r.w*0.6,.4+r.rk*.14,hex(th.road[r.rk]),true);
+  for(const bl of part.bld)building(cell(bl.bb,'b'),bl.g,Math.max(.25,bl.lv*3.1*hf),ROOF,WD,WL);
+  for(const b of cells.values())if(b.n)world.add(toMesh(b));}
+function rebuildAll(){if(!GL()||!S.osm)return;disposeWorld();buildSea();buildMeshes(S.osm);}
+
+/* ---------- sea from OSM coastlines ----------
+   Coastlines are drawn as walls on a grid, the grid is split into areas, and every
+   coastline segment votes "water" on its right side and "land" on its left (OSM rule).
+   Each area takes the majority vote, so broken or partial coastline data can't flip the map. */
+function seaMask(coast,bb){const[x0,y0,x1,y1]=bb,W=x1-x0,H=y1-y0,cell=Math.max(5,Math.max(W,H)/3072),gw=Math.ceil(W/cell),gh=Math.ceil(H/cell),N=gw*gh;
+  const c=document.createElement('canvas');c.width=gw;c.height=gh;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,gw,gh);
+  const tx=x=>(x-x0)/cell,ty=y=>(y1-y)/cell;g.strokeStyle='#fff';g.lineWidth=2.5;g.lineJoin='round';g.lineCap='round';
+  for(const w of coast){g.beginPath();w.forEach((p,i)=>i?g.lineTo(tx(p[0]),ty(p[1])):g.moveTo(tx(p[0]),ty(p[1])));g.stroke();}
+  const px=g.getImageData(0,0,gw,gh).data,bar=new Uint8Array(N);for(let i=0;i<N;i++)bar[i]=px[i*4]>90?1:0;
+  const reg=new Int32Array(N).fill(-1),stack=new Int32Array(N);let nreg=0;
+  for(let i=0;i<N;i++){if(bar[i]||reg[i]>=0)continue;let sp=0;stack[sp++]=i;reg[i]=nreg;
+    while(sp){const k=stack[--sp],x=k%gw;
+      if(x>0&&!bar[k-1]&&reg[k-1]<0){reg[k-1]=nreg;stack[sp++]=k-1;}
+      if(x<gw-1&&!bar[k+1]&&reg[k+1]<0){reg[k+1]=nreg;stack[sp++]=k+1;}
+      if(k>=gw&&!bar[k-gw]&&reg[k-gw]<0){reg[k-gw]=nreg;stack[sp++]=k-gw;}
+      if(k<N-gw&&!bar[k+gw]&&reg[k+gw]<0){reg[k+gw]=nreg;stack[sp++]=k+gw;}}
+    nreg++;}
+  const vw=new Float64Array(nreg),vl=new Float64Array(nreg),off=cell*4;
+  const vote=(x,y,arr,wt)=>{const ix=Math.floor(tx(x)),iy=Math.floor(ty(y));if(ix<0||iy<0||ix>=gw||iy>=gh)return;const k=iy*gw+ix;if(!bar[k])arr[reg[k]]+=wt;};
+  for(const w of coast)for(let i=0;i<w.length-1;i++){const A=w[i],B=w[i+1],dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy);if(l<.01)continue;
+    const nx=dy/l,ny=-dx/l,steps=Math.max(1,Math.ceil(l/(cell*3)));
+    for(let k=0;k<steps;k++){const f=(k+.5)/steps,sx=A[0]+dx*f,sy=A[1]+dy*f,wt=l/steps;vote(sx+nx*off,sy+ny*off,vw,wt);vote(sx-nx*off,sy-ny*off,vl,wt);}}
+  const isW=new Uint8Array(nreg);for(let r=0;r<nreg;r++)isW[r]=vw[r]>vl[r]*1.05?1:0;
+  const out=g.createImageData(gw,gh),o=out.data;let any=0;
+  for(let i=0;i<N;i++){let w;
+    if(!bar[i])w=isW[reg[i]];
+    else{let a=0,b=0;const x=i%gw,y=(i/gw)|0;for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=gw||yy>=gh)continue;const k=yy*gw+xx;if(bar[k])continue;if(isW[reg[k]])a++;else b++;}w=a>=b&&a>0?1:0;}
+    if(w){o[i*4]=o[i*4+1]=o[i*4+2]=255;o[i*4+3]=255;any=1;}}
+  if(!any)return null;g.putImageData(out,0,0);return{canvas:c,bb:bb.slice()};}
+function buildSea(){if(!GL()||!S.osm||!S.osm.bb||!S.osm.coast.length)return;
+  if(S.osm.seaMask===undefined){try{S.osm.seaMask=seaMask(S.osm.coast,S.osm.bb);}catch(e){console.error(e);S.osm.seaMask=null;}}
+  const m=S.osm.seaMask;if(!m)return;const[x0,y0,x1,y1]=m.bb;
+  const tex=new THREE.CanvasTexture(m.canvas);tex.generateMipmaps=false;tex.minFilter=THREE.LinearFilter;tex.magFilter=THREE.LinearFilter;
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(x1-x0,y1-y0),new THREE.MeshBasicMaterial({map:tex,color:TH().water,alphaTest:.5}));
+  mesh.rotation.x=-Math.PI/2;mesh.position.set((x0+x1)/2,.06,-(y0+y1)/2);mesh.userData.tex=tex;world.add(mesh);}
+
+/* ---------- OSM download ---------- */
+const EP=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+let epTurn=0;
+async function tryEP(url,q,ms,outer){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms),ab=()=>ac.abort();outer.addEventListener('abort',ab);
+  try{const r=await fetch(url,{method:'POST',body:new URLSearchParams({data:q}),signal:ac.signal});if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();if(j.remark&&/timed out|out of memory|runtime error/i.test(j.remark))throw new Error(j.remark);return j.elements||[];}
+  finally{clearTimeout(tm);outer.removeEventListener('abort',ab);}}
+/* each part is sent to two servers at once; the first good answer wins and the other request is cancelled */
+async function fetchQ(q){const k=epTurn++%EP.length,o=[...EP.slice(k),...EP.slice(0,k)];
+  for(const[x,y,ms]of[[o[0],o[1],40000],[o[2],o[3],60000],[o[1],o[0],120000]]){const ac=new AbortController();
+    try{const r=await Promise.any([tryEP(x,q,ms,ac.signal),tryEP(y,q,ms,ac.signal)]);ac.abort();return r;}catch(e){ac.abort();console.warn('servers busy',e);}}
+  throw new Error('all servers failed');}
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('gta6-minimap',1);r.onupgradeneeded=()=>r.result.createObjectStore('osm');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+async function cacheGet(k){try{const db=await idb();return await new Promise(res=>{const t=db.transaction('osm').objectStore('osm').get(k);t.onsuccess=()=>res(t.result||null);t.onerror=()=>res(null);});}catch(e){return null;}}
+async function cachePut(k,v){try{const db=await idb();await new Promise(res=>{const t=db.transaction('osm','readwrite');t.objectStore('osm').put(v,k);t.oncomplete=t.onerror=t.onabort=res;});}catch(e){}}
+function disposeSea(){if(!GL())return;for(const m of [...world.children])if(m.userData.tex){world.remove(m);m.geometry.dispose();m.userData.tex.dispose();m.material.dispose();}}
+function ensureOSM(){if(!S.osm)S.osm={roads:[],bld:[],water:[],green:[],wlines:[],coast:[],bb:null};}
+function addElements(els){const part=parseOSM({elements:els});ensureOSM();for(const k of ['roads','bld','water','green','wlines','coast'])S.osm[k].push(...part[k]);
+  if(part.coast.length){S.osm.seaMask=undefined;disposeSea();buildSea();}buildMeshes(part);S.stCache={};}
+async function loadOSM(){
+  if(!S.P)return;const zf=num('zfast',380),zs=num('zslow',170),tl=num('tilt',33);
+  const R=Math.round(clamp(Math.max(aheadDist(zs*CAM_K,tl),aheadDist(Math.max(zf,zs)*CAM_K,Math.min(82,tl+15)))*1.1+150,350,2500)),Rb=Math.round(R*.85);
+  const rb=bbox(S.P),bb=[rb[0]-R-300,rb[1]-R-300,rb[2]+R+300,rb[3]+R+300];
+  const key=['v5',S.ll.length,Math.round(S.L),S.ll[0].lat.toFixed(5),S.ll[0].lon.toFixed(5),S.ll[S.ll.length-1].lat.toFixed(5),S.ll[S.ll.length-1].lon.toFixed(5),R].join('|');
+  clearWorld();rawEls=[];$('loadOsm').disabled=true;$('saveOsm').disabled=true;ensureOSM();S.osm.bb=bb;S.osm.zf=zf;
+  const cached=await cacheGet(key);
+  if(cached&&cached.elements){$('ostat').textContent='Building the 3D map from this browser\'s cache…';await sleep(20);rawEls=cached.elements;addElements(rawEls);
+    $('ostat').textContent=`Loaded instantly from this browser's cache: ${S.osm.roads.length} roads, ${S.osm.bld.length} buildings${S.osm.coast.length?', coastline':''}.`;$('saveOsm').disabled=false;$('loadOsm').disabled=false;draw(curT);return;}
+  const sw=unproj(bb[0],bb[1]),ne=unproj(bb[2],bb[3]),tasks=[{q:`[out:json][timeout:60];way["natural"="coastline"](${sw[0].toFixed(5)},${sw[1].toFixed(5)},${ne[0].toFixed(5)},${ne[1].toFixed(5)});out geom qt;`}];
+  const CH=2000,n=Math.max(1,Math.ceil(S.L/CH));
+  for(let k=0;k<n;k++){const s0=Math.max(0,k*CH-100),s1=Math.min(S.L,(k+1)*CH+100),pts=[];for(let x=s0;x<s1;x+=40)pts.push(posAt(x));pts.push(posAt(s1));
+    const c=pts.map(p=>{const ll=unproj(p[0],p[1]);return ll[0].toFixed(5)+','+ll[1].toFixed(5);}).join(','),A=`(around:${R},${c})`,B=`(around:${Rb},${c})`;
+    tasks.push({q:`[out:json][timeout:90];(way["highway"~"^(${Object.keys(HW).join('|')})$"]${A};way["building"]${B};way["natural"~"^(water|wood|scrub|grassland)$"]${A};way["waterway"~"^(riverbank|river|canal|dock)$"]${A};way["landuse"~"^(grass|forest|recreation_ground|cemetery|reservoir|basin|meadow|village_green)$"]${A};way["leisure"~"^(park|garden|pitch|golf_course|playground)$"]${A};relation["natural"="water"]${A};relation["leisure"="park"]${A};);out geom qt;`});}
+  const all=tasks.length,queue=tasks.slice(),failed=[],seen=new Set(),st=performance.now();let done=0;
+  const upd=()=>{$('ostat').textContent=`Downloading map data… ${done} of ${all} parts done (${Math.round((performance.now()-st)/1000)} s)`;$('prog').style.width=(done/all*100)+'%';};
+  const take=got=>{const fresh=[];for(const e of got){const k=e.type+e.id;if(!seen.has(k)){seen.add(k);fresh.push(e);rawEls.push(e);}}if(fresh.length){addElements(fresh);draw(curT);}};
+  const worker=async()=>{while(queue.length){const t=queue.shift();try{take(await fetchQ(t.q));}catch(e){failed.push(t);}done++;upd();}};
+  upd();const tick=setInterval(upd,1000);
+  await Promise.all([worker(),worker(),worker()]);
+  for(const t of failed.splice(0)){try{$('ostat').textContent='Retrying a part that failed…';take(await fetchQ(t.q));}catch(e){failed.push(t);}}
+  clearInterval(tick);
+  if(!failed.length){await cachePut(key,{elements:rawEls});
+    $('ostat').textContent=`Loaded ${S.osm.roads.length} roads, ${S.osm.bld.length} buildings${S.osm.coast.length?', coastline':''} in ${Math.round((performance.now()-st)/1000)} s. Saved in this browser, so next time it loads instantly.`;}
+  else $('ostat').textContent=`${all-failed.length} of ${all} parts loaded. The map servers are busy right now: wait a minute and press Load again.`;
+  if(rawEls.length)$('saveOsm').disabled=false;$('loadOsm').disabled=false;setTimeout(()=>$('prog').style.width='0',800);}
+const pg=geom=>geom.filter(Boolean).map(p=>proj(p.lat,p.lon));
+function stitch(ways){const rings=[],pool=ways.map(w=>w.slice());
+  while(pool.length){let cur=pool.shift(),g=0;
+    while(cur.length>1&&!same(cur[0],cur[cur.length-1])&&g++<1000){let found=false;const e=cur[cur.length-1];
+      for(let i=0;i<pool.length;i++){const w=pool[i];if(same(w[0],e))cur=cur.concat(w.slice(1));else if(same(w[w.length-1],e))cur=cur.concat(w.slice(0,-1).reverse());else continue;pool.splice(i,1);found=true;break;}
+      if(!found)break;}
+    rings.push(cur);}
+  return rings;}
+function parseOSM(j){const O={roads:[],bld:[],water:[],green:[],wlines:[],coast:[]};
+  const isWater=t=>t.natural==='water'||t.waterway==='riverbank'||t.waterway==='dock'||t.landuse==='reservoir'||t.landuse==='basin';
+  const isGreen=t=>!!(t.leisure||t.landuse||t.natural);
+  for(const e of j.elements||[]){const t=e.tags||{};
+    if(e.type==='way'&&e.geometry){const g=pg(e.geometry);if(g.length<2)continue;const bb=bbox(g);
+      if(t.natural==='coastline')O.coast.push(g);
+      else if(t.highway&&HW[t.highway]){if(t.tunnel&&t.tunnel!=='no')continue;const[w,rk]=HW[t.highway];O.roads.push({g,bb,w,rk,name:t.name||t.ref||''});}
+      else if(t.building){let lv=parseFloat(t['building:levels']);if(!(lv>0)){const h=parseFloat(t.height);lv=h>0?h/3:3;}O.bld.push({g,bb,lv:Math.min(lv,30)});}
+      else if(t.waterway==='river'||t.waterway==='canal')O.wlines.push({g,bb,w:t.waterway==='river'?14:8});
+      else if(isWater(t))O.water.push({rings:[g],bb});
+      else if(isGreen(t))O.green.push({rings:[g],bb});}
+    else if(e.type==='relation'&&e.members){const ws=e.members.filter(m=>m.type==='way'&&m.geometry&&m.role!=='inner').map(m=>pg(m.geometry)).filter(g=>g.length>1);if(!ws.length)continue;
+      const rings=stitch(ws);const bb=bbox(rings.flat());(isWater(t)?O.water:O.green).push({rings,bb});}}
+  return O;}
+function streetAt(s,p){const key=Math.round(s/8);if(key in S.stCache)return S.stCache[key];let best='',bd=26;
+  if(S.osm)for(const r of S.osm.roads){if(!r.name)continue;const b=r.bb;if(p[0]<b[0]-30||p[0]>b[2]+30||p[1]<b[1]-30||p[1]>b[3]+30)continue;
+    for(let i=0;i<r.g.length-1;i++){const A=r.g[i],B=r.g[i+1],vx=B[0]-A[0],vy=B[1]-A[1],l2=vx*vx+vy*vy;let u=l2?((p[0]-A[0])*vx+(p[1]-A[1])*vy)/l2:0;u=clamp(u,0,1);const d=Math.hypot(A[0]+vx*u-p[0],A[1]+vy*u-p[1]);if(d<bd){bd=d;best=r.name;}}}
+  return S.stCache[key]=best;}
+
+/* ---------- 2D overlay helpers ---------- */
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
+function hudText(t,x,y,size,w,col,blur){ctx.font=`${w} ${size}px ${FONT}`;ctx.fillStyle=col||'#fff';ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=blur??4;ctx.fillText(t,x,y);ctx.shadowBlur=0;}
+function drawIcon(dir,x,y,col,sc){ctx.save();ctx.translate(x,y);if(sc)ctx.scale(sc,sc);ctx.strokeStyle=ctx.fillStyle=col||'#fff';ctx.lineWidth=2.8;ctx.lineCap='round';ctx.lineJoin='round';
+  if(dir.includes('right'))ctx.scale(-1,1);
+  const head=(px,py,a)=>{ctx.beginPath();ctx.moveTo(px+Math.cos(a)*5.5,py+Math.sin(a)*5.5);ctx.lineTo(px+Math.cos(a+2.4)*5,py+Math.sin(a+2.4)*5);ctx.lineTo(px+Math.cos(a-2.4)*5,py+Math.sin(a-2.4)*5);ctx.closePath();ctx.fill();};
+  ctx.beginPath();
+  if(dir==='left'||dir==='right'){ctx.moveTo(4,11);ctx.lineTo(4,0);ctx.quadraticCurveTo(4,-4,0,-4);ctx.lineTo(-5,-4);ctx.stroke();head(-7,-4,Math.PI);}
+  else if(dir.startsWith('slight')){ctx.moveTo(3,11);ctx.lineTo(3,2);ctx.lineTo(-4,-6);ctx.stroke();head(-5.5,-7.5,-Math.PI*.75);}
+  else if(dir==='uturn'){ctx.moveTo(5,11);ctx.lineTo(5,-2);ctx.arc(0,-2,5,0,Math.PI,true);ctx.lineTo(-5,3);ctx.stroke();head(-5,5,Math.PI/2);}
+  else if(dir==='round'){ctx.arc(0,-1,5,0,Math.PI*2);ctx.moveTo(0,11);ctx.lineTo(0,4);ctx.moveTo(-3.5,-4.5);ctx.lineTo(-6,-7);ctx.stroke();head(-7,-8,-Math.PI*.75);}
+  else if(dir==='arrive'){ctx.arc(0,-3,6,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.moveTo(-4.5,0);ctx.lineTo(0,10);ctx.lineTo(4.5,0);ctx.fill();}
+  else{ctx.moveTo(0,11);ctx.lineTo(0,-5);ctx.stroke();head(0,-7,-Math.PI/2);}
+  ctx.restore();}
+function rayToFrame(px,py,dx,dy,fx,fy,fw,fh){let t=1e9;
+  if(dx>1e-9)t=Math.min(t,(fx+fw-px)/dx);else if(dx<-1e-9)t=Math.min(t,(fx-px)/dx);
+  if(dy>1e-9)t=Math.min(t,(fy+fh-py)/dy);else if(dy<-1e-9)t=Math.min(t,(fy-py)/dy);
+  return[px+dx*t,py+dy*t];}
+
+/* ---------- main render ---------- */
+let lastCam={D:0,kmh:0};
+function layout(){const q=+$('scale').value,MW=+$('size').value,MH=Math.round(MW/1.8),showTurn=$('turnbox').value!=='off',showSt=$('street').checked;
+  const pad=Math.round(MH*.06)+6,boxH=showTurn?Math.round(MH*.34):0,gap=Math.round(MH*.05),stH=showSt?Math.round(MH*.13):0;
+  const topH=showTurn?boxH+gap:0;let W=MW+pad*2,H=pad*2+topH+MH+stH;
+  if((W*q)%2)W++;if((H*q)%2)H++;return{q,MW,MH,pad,topH,boxH,gap,stH,W,H,showTurn,showSt};}
+function draw(t,forceBg){
+  const{q,MW,MH,pad,topH,boxH,gap,stH,W,H,showTurn,showSt}=layout(),th=TH();
+  if(cv.width!==W*q||cv.height!==H*q){cv.width=W*q;cv.height=H*q;}
+  ctx.setTransform(1,0,0,1,0,0);const bg=forceBg||$('bg').value;
+  if(bg==='none')ctx.clearRect(0,0,cv.width,cv.height);else{ctx.fillStyle=bg;ctx.fillRect(0,0,cv.width,cv.height);}
+  ctx.setTransform(q,0,0,q,0,0);
+  const fx=pad,fy=pad+topH,rad=Math.round(MH*.085),rcol=$('rcol').value,u=MH/300,op=num('opacity',100)/100;
+  const frame=()=>{rr(ctx,fx,fy,MW,MH,rad);ctx.lineWidth=2.2*u;ctx.strokeStyle=th.border;ctx.stroke();};
+  if(!S.P||!GL()){ctx.save();ctx.globalAlpha=op;rr(ctx,fx,fy,MW,MH,rad);ctx.fillStyle=th.fog;ctx.fill();ctx.restore();frame();ctx.textAlign='center';
+    hudText(GL()?'Import or draw a route to start':'3D (WebGL) is not available in this browser',fx+MW/2,fy+MH/2+6,17*u,500,th.text);ctx.textAlign='left';return;}
+  const s=sAt(t),p=posAt(s),h=headingAt(s),kmh=speedAt(t)*3.6;
+  const f=$('dyn').checked?smooth((kmh-20)/80):0,zs=num('zslow',170),zf=Math.max(num('zfast',380),zs);
+  const D=zs+(zf-zs)*f,pitch=Math.min(82,num('tilt',33)+15*f)*DEG;lastCam={D,kmh};
+  const DC=D*CAM_K,P3=new THREE.Vector3(p[0],0,-p[1]),F=new THREE.Vector3(Math.cos(h),0,-Math.sin(h));
+  cam.position.copy(P3).addScaledVector(F,-DC*Math.cos(pitch)).add(new THREE.Vector3(0,DC*Math.sin(pitch),0));
+  cam.up.set(0,1,0);cam.lookAt(P3);cam.aspect=MW/MH;cam.near=Math.max(2,DC*.05);cam.far=DC*12;
+  cam.setViewOffset(MW*q,MH*q,0,-.28*MH*q,MW*q,MH*q);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+  /* haze sits at the top edge of the view, wherever that is */
+  const tv=new THREE.Vector3(0,1,.5).unproject(cam).sub(cam.position).normalize(),fwd=new THREE.Vector3();cam.getWorldDirection(fwd);
+  const topDepth=tv.y<-1e-3?(-cam.position.y/tv.y)*tv.dot(fwd):DC*8;
+  scene.fog.near=topDepth*.5;scene.fog.far=topDepth*1.35;cam.far=topDepth*1.6;cam.updateProjectionMatrix();ground.position.set(p[0],0,-p[1]);
+  const hw=Math.max(3.2,DC*.0105),RC=hex(rcol),pos=[],col=[],idx=[],pts=[];
+  const end=Math.min(S.L,s+topDepth*1.4);for(let x=s;x<end;x+=4)pts.push([posAt(x),x-s]);if(end>s)pts.push([posAt(end),end-s]);
+  if(pts.length>1){let k=0;for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)][0],c=pts[Math.min(pts.length-1,i+1)][0],dx=c[0]-a[0],dy=c[1]-a[1],l=Math.hypot(dx,dy)||1,nx=-dy/l*hw,ny=dx/l*hw,P=pts[i][0];
+      const al=smooth((pts[i][1]-3)/(DC*.2))*.95;pos.push(P[0]+nx,1,-(P[1]+ny),P[0]-nx,1,-(P[1]-ny));col.push(RC[0]/255,RC[1]/255,RC[2]/255,al,RC[0]/255,RC[1]/255,RC[2]/255,al);
+      if(i)idx.push(k-2,k-1,k,k-1,k+1,k);k+=2;}}
+  routeMesh.geometry.dispose();const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));rg.setAttribute('color',new THREE.Float32BufferAttribute(col,4));rg.setIndex(idx);routeMesh.geometry=rg;
+  R3.setSize(MW*q,MH*q,false);R3.render(scene,cam);
+  ctx.save();rr(ctx,fx,fy,MW,MH,rad);ctx.clip();ctx.globalAlpha=op;ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(R3.domElement,fx*q,fy*q);ctx.restore();ctx.setTransform(q,0,0,q,0,0);
+  frame();
+  const toScr=(x,y)=>{const v3=new THREE.Vector3(x,0,-y).applyMatrix4(cam.matrixWorldInverse);const behind=v3.z>-1;v3.applyMatrix4(cam.projectionMatrix);return{x:fx+(v3.x+1)/2*MW,y:fy+(1-v3.y)/2*MH,behind};};
+  const me=toScr(p[0],p[1]),inside=a=>!a.behind&&a.x>fx&&a.x<fx+MW&&a.y>fy&&a.y<fy+MH;
+  const edgePoint=(wx,wy)=>{const a=toScr(wx,wy);if(inside(a))return[a.x,a.y];let dx,dy;
+    if(a.behind){const rx=wx-p[0],ry=wy-p[1];dx=rx*Math.sin(h)-ry*Math.cos(h);dy=-(rx*Math.cos(h)+ry*Math.sin(h));}else{dx=a.x-me.x;dy=a.y-me.y;}
+    const l=Math.hypot(dx,dy)||1;return rayToFrame(me.x,me.y,dx/l,dy/l,fx,fy,MW,MH);};
+  if(s<S.L-2){const E=S.P[S.P.length-1],[bx,by]=edgePoint(E[0],E[1]);ctx.beginPath();ctx.arc(bx,by,10*u,0,Math.PI*2);ctx.fillStyle=rcol;ctx.shadowColor='rgba(0,0,0,.4)';ctx.shadowBlur=5*u;ctx.fill();ctx.shadowBlur=0;}
+  if($('north').checked){const[nx,ny]=edgePoint(p[0],p[1]+1e5);
+    ctx.beginPath();ctx.arc(nx,ny,9.5*u,0,Math.PI*2);ctx.fillStyle='#050608';ctx.fill();ctx.textAlign='center';hudText('N',nx,ny+4.6*u,13*u,800,'#fff',0);ctx.textAlign='left';}
+  /* player: dark disc with white arrow, no outer ring */
+  ctx.save();ctx.translate(me.x,me.y);ctx.beginPath();ctx.arc(0,0,11*u,0,Math.PI*2);ctx.fillStyle='rgba(38,39,44,.95)';ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=3*u;ctx.fill();ctx.shadowBlur=0;
+  ctx.lineWidth=1*u;ctx.strokeStyle='rgba(0,0,0,.35)';ctx.stroke();
+  ctx.beginPath();ctx.moveTo(0,-6*u);ctx.lineTo(4.8*u,5*u);ctx.lineTo(0,2.6*u);ctx.lineTo(-4.8*u,5*u);ctx.closePath();ctx.fillStyle='#fff';ctx.fill();ctx.restore();
+  if($('dist').checked&&s<S.L-2)hudText(fmtDist(S.L-s),fx+MH*.07+4,fy+MH*.17,MH*.1,500,th.text,3);
+  if(showTurn){const m=S.man.find(m=>m.s>s+2),near=$('turnbox').value==='near',thr=$('units').value==='km'?1000:0.6*1609.344,fade=m?(near?clamp((thr-(m.s-s))/25,0,1):1):0;
+    if(m&&fade>0){ctx.save();ctx.globalAlpha=fade;const bx=fx,by=pad,bw=MW,bh=boxH,r=Math.round(MH*.05),bw2=Math.round(bh*1.12);
+      rr(ctx,bx,by,bw,bh,r);ctx.fillStyle='rgba(24,26,32,.94)';ctx.fill();
+      ctx.save();rr(ctx,bx,by,bw,bh,r);ctx.clip();ctx.fillStyle=rcol;ctx.fillRect(bx+bw-bw2,by,bw2,bh);ctx.restore();
+      rr(ctx,bx,by,bw,bh,r);ctx.lineWidth=1.5*u;ctx.strokeStyle='rgba(255,255,255,.3)';ctx.stroke();
+      drawIcon(m.dir,bx+bw-bw2/2,by+bh/2,'#0c0c0e',bh/30);
+      const tx0=bx+bh*.32;hudText(m.label,tx0,by+bh*.45,bh*.3,700,'#fff',0);hudText(fmtDist(m.s-s),tx0,by+bh*.83,bh*.29,500,'#fff',0);ctx.restore();}}
+  if(showSt&&S.osm){const n=streetAt(s,p);if(n){ctx.textAlign='center';hudText(n,fx+MW/2,fy+MH+stH*.74,stH*.62,600,th.text,4);ctx.textAlign='left';}}
+  if(posMk)posMk.setLatLng(unproj(p[0],p[1]));
+}
+
+/* ---------- playback ---------- */
+let curT=0,playing=false,t0=0,raf=0,busy=false;
+function setT(t){curT=clamp(t,0,total());$('scrub').max=total().toFixed(2);$('scrub').value=curT;$('tlabel').textContent=fmtClock(curT)+' / '+fmtClock(total());draw(curT);
+  $('hud').textContent=S.P?`Speed ≈ ${Math.round(lastCam.kmh)} km/h · camera ${Math.round(lastCam.D)} m`:'';}
+function loop(){const t=(performance.now()-t0)/1000;if(t>=total()){setT(total());stop();return;}setT(t);raf=requestAnimationFrame(loop);}
+function play(){if(!S.P||busy)return;if(curT>=total()-.05)curT=0;playing=true;t0=performance.now()-curT*1000;$('play').textContent='❚❚ Pause';raf=requestAnimationFrame(loop);}
+function stop(){playing=false;cancelAnimationFrame(raf);$('play').textContent='▶ Play';}
+$('play').onclick=()=>playing?stop():play();
+$('scrub').oninput=e=>{stop();setT(+e.target.value);};
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName)){e.preventDefault();playing?stop():play();}});
+const outs={zslow:v=>v+' m',zfast:v=>v+' m',tilt:v=>v+'°',size:v=>v+' px',opacity:v=>v+'%'};
+const syncOut=()=>{for(const k in outs)$('o_'+k).textContent=outs[k]($(k).value);};
+['size','zslow','zfast','tilt','dyn','opacity','units','bg','scale','turnbox','street','north','dist','dur','spd','offset'].forEach(id=>$(id).addEventListener('input',()=>{syncOut();
+  if(id==='zfast'&&S.osm&&S.osm.zf&&+$('zfast').value>S.osm.zf*1.15)$('ostat').textContent='Zoomed out past the loaded area: press "Load roads & buildings" again.';if(!busy)setT(curT);}));
+$('rpreset').addEventListener('input',()=>{if($('rpreset').value!=='custom')$('rcol').value=$('rpreset').value;setT(curT);});
+$('rcol').addEventListener('input',()=>{$('rpreset').value=[...$('rpreset').options].some(o=>o.value===$('rcol').value)?$('rcol').value:'custom';setT(curT);});
+$('theme').addEventListener('input',()=>{applyTheme();setT(curT);});
+const syncNear=()=>{$('nearOpt').textContent=$('units').value==='km'?'Only within 1 km':'Only within 0.6 mi (≈3,200 ft)';};$('units').addEventListener('input',syncNear);syncNear();
+$('b3d').addEventListener('input',()=>{rebuildAll();setT(curT);});
+document.querySelectorAll('input[name=tmode]').forEach(r=>r.onchange=()=>setT(0));
+
+/* ---------- export ---------- */
+function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  $('estat').innerHTML='';const l=document.createElement('a');l.href=u;l.download=name;l.className='dl';l.textContent='Saved '+name+' (click if the download did not start)';$('estat').appendChild(l);}
+function setBusy(b){busy=b;['fast','exp','png','loadOsm','fileBtn','osmBtn','applyCps'].forEach(id=>$(id).disabled=b||(!S.P&&id!=='fileBtn'&&id!=='osmBtn'));$('cancel').hidden=!b;}
+$('png').onclick=()=>cv.toBlob(b=>download(b,'minimap-frame.png'),'image/png');
+const yieldNow=(()=>{const ch=new MessageChannel(),q=[];ch.port1.onmessage=()=>q.shift()();return()=>new Promise(r=>{q.push(r);ch.port2.postMessage(0);});})();
+let cancelReq=false;$('cancel').onclick=()=>{cancelReq=true;};
+$('fast').onclick=async()=>{
+  if(busy||!S.P)return;if(typeof VideoEncoder==='undefined'){$('estat').textContent='Fast render needs WebCodecs (Chrome, Edge or a recent Firefox/Safari). Use "Record in real time" instead.';return;}
+  stop();const fps=+$('fps').value,T=total(),N=Math.ceil(T*fps);let bg=$('bg').value,note='';if(bg==='none'){bg='#00ff00';note=' Transparent needs real-time recording, so this render uses green screen.';}
+  const{q,W,H}=layout(),w=W*q,h=H*q,bitrate=num('mbps',10)*1e6;
+  const avc=['avc1.640034','avc1.640033','avc1.640028','avc1.4d0034','avc1.42003e'];let cfg=null,kind='mp4';
+  for(const c of avc){const t={codec:c,width:w,height:h,bitrate,framerate:fps,avc:{format:'avc'}};try{if((await VideoEncoder.isConfigSupported(t)).supported){cfg=t;break;}}catch(e){}}
+  if(!cfg){kind='webm';for(const c of ['vp09.00.40.08','vp8']){const t={codec:c,width:w,height:h,bitrate,framerate:fps};try{if((await VideoEncoder.isConfigSupported(t)).supported){cfg=t;break;}}catch(e){}}}
+  if(!cfg){$('estat').textContent='This browser cannot encode video at this size. Try 1× quality or "Record in real time".';return;}
+  const ext=kind,mime=kind==='mp4'?'video/mp4':'video/webm';let fileStream=null,hnd=null;
+  if(window.showSaveFilePicker){try{hnd=await showSaveFilePicker({suggestedName:'minimap.'+ext,types:[{description:kind.toUpperCase()+' video',accept:{[mime]:['.'+ext]}}]});fileStream=await hnd.createWritable();}
+    catch(e){if(e.name==='AbortError'){$('estat').textContent='Render not started: the save dialog was closed. Click "Render full video" and choose where to save the file.';return;}fileStream=null;hnd=null;}}
+  if(!fileStream&&T*num('mbps',6)/8>1500)$('estat').textContent='This browser keeps the whole video in memory. For long drives use Chrome or Edge, or lower the bitrate.';
+  const M=kind==='mp4'?Mp4Muxer:WebMMuxer;
+  const target=fileStream?new M.FileSystemWritableFileStreamTarget(fileStream):new M.ArrayBufferTarget();
+  const muxer=kind==='mp4'?new M.Muxer({target,video:{codec:'avc',width:w,height:h,frameRate:fps},fastStart:fileStream?false:'in-memory'}):new M.Muxer({target,video:{codec:cfg.codec.startsWith('vp09')?'V_VP9':'V_VP8',width:w,height:h,frameRate:fps}});
+  let encErr=null;const enc=new VideoEncoder({output:(c,m)=>muxer.addVideoChunk(c,m),error:e=>{encErr=e;}});enc.configure(cfg);
+  setBusy(true);cancelReq=false;const st=performance.now();
+  try{for(let i=0;i<N;i++){if(cancelReq||encErr)break;draw(i/fps,bg);
+      const fr=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(fr,{keyFrame:i%(fps*2)===0});fr.close();
+      while(enc.encodeQueueSize>4)await yieldNow();
+      if(i%10===0){const el=(performance.now()-st)/1000,rate=(i+1)/el,eta=(N-i-1)/rate;$('prog').style.width=(i/N*100)+'%';
+        $('estat').textContent=`Rendering ${fmtClock(i/fps)} / ${fmtClock(T)} · ${(rate/fps).toFixed(1)}× real time · about ${fmtClock(eta)} left`;await yieldNow();}}
+    if(encErr)throw encErr;
+    if(cancelReq){try{await enc.flush();}catch(e){}enc.close();if(fileStream)await fileStream.abort?.();$('estat').textContent='Render cancelled.';}
+    else{await enc.flush();enc.close();muxer.finalize();
+      if(fileStream){$('estat').textContent='Finishing the file… (do not close the tab)';await fileStream.close();let mb='';try{mb=((await hnd.getFile()).size/1048576).toFixed(0)+' MB, ';}catch(e){}
+        $('estat').textContent=`Done! Your video was saved as "${hnd.name}" (${mb}${fmtClock(T)}, ${fps} fps) in the folder you picked in the save dialog. Rendered in ${fmtClock((performance.now()-st)/1000)}.`+note;}
+      else{const blob=new Blob([target.buffer],{type:mime});download(blob,'minimap.'+ext);$('estat').append(document.createTextNode(` (${(blob.size/1048576).toFixed(0)} MB, check your Downloads folder.)`+note));}}}
+  catch(e){console.error(e);$('estat').textContent='Render failed: '+(e.message||e)+'. Try 1× quality, a lower frame rate, or "Record in real time".';}
+  finally{setBusy(false);$('prog').style.width='0';setT(curT);}};
+$('exp').onclick=()=>{
+  if(busy||!S.P)return;if(!window.MediaRecorder||!cv.captureStream){$('estat').textContent='This browser cannot record. Please use Chrome or Edge.';return;}
+  stop();const transparent=$('bg').value==='none';
+  const cands=transparent?['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm']:['video/mp4;codecs=avc1.640028','video/mp4','video/webm;codecs=vp9','video/webm'];
+  const mime=cands.find(m=>MediaRecorder.isTypeSupported(m));if(!mime){$('estat').textContent='No supported video format found.';return;}
+  const stream=cv.captureStream(+$('fps').value),rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:num('mbps',10)*1e6}),chunks=[];
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+  rec.onstop=()=>{setBusy(false);$('prog').style.width='0';if(!cancelReq)download(new Blob(chunks,{type:mime.split(';')[0]}),'minimap.'+(mime.includes('mp4')?'mp4':'webm'));else $('estat').textContent='Recording cancelled.';};
+  setBusy(true);cancelReq=false;const T=total();draw(0);rec.start(250);const st=performance.now();
+  const f=()=>{const t=(performance.now()-st)/1000;draw(Math.min(t,T));$('prog').style.width=Math.min(100,t/T*100)+'%';$('estat').textContent=`Recording in real time… ${fmtClock(t)} / ${fmtClock(T)} (keep this tab visible)`;
+    if(t<T&&!cancelReq)requestAnimationFrame(f);else setTimeout(()=>rec.stop(),300);};
+  requestAnimationFrame(f);};
+
+/* ---------- map editor ---------- */
+const map=L.map('map').setView([41.0082,28.9784],12);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:16,maxZoom:19,attribution:'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors'}).addTo(map);
+const routeLine=L.polyline([],{color:'#f49ac9',weight:5,opacity:.9}).addTo(map);
+const posMk=L.circleMarker([0,0],{radius:7,color:'#fff',weight:2,fillColor:'#f49ac9',fillOpacity:1}).addTo(map);
+let mode='draw',reqId=0;
+const wpIcon=n=>L.divIcon({className:'',html:`<div style="width:22px;height:22px;border-radius:50%;background:#ff3d9a;border:2px solid #fff;color:#fff;font:700 11px Inter Tight,sans-serif;display:grid;place-items:center;box-shadow:0 2px 6px #0008">${n}</div>`,iconSize:[22,22],iconAnchor:[11,11]});
+function renumber(){S.wps.forEach((m,i)=>m.setIcon(wpIcon(i+1)));}
+function addWp(ll,noRoute){const m=L.marker(ll,{draggable:true,icon:wpIcon(S.wps.length+1)}).addTo(map);
+  m.on('dragend',reroute);m.on('contextmenu',()=>{map.removeLayer(m);S.wps=S.wps.filter(x=>x!==m);renumber();reroute();});S.wps.push(m);if(!noRoute)reroute();}
+async function reroute(fit){const id=++reqId;
+  if(S.wps.length<2){S.P=null;routeLine.setLatLngs(S.wps.map(m=>m.getLatLng()));updateInfo();draw(0);return;}
+  const c=S.wps.map(m=>{const l=m.getLatLng();return l.lng.toFixed(6)+','+l.lat.toFixed(6);}).join(';');
+  $('rinfo').textContent='Finding the road route…';
+  try{const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${c}?overview=full&geometries=geojson&steps=true`);const j=await r.json();if(id!==reqId)return;
+    if(j.code!=='Ok')throw new Error(j.message||j.code);const rt=j.routes[0];
+    setRoute(rt.geometry.coordinates.map(([lon,lat])=>({lat,lon})),rt.legs.flatMap(l=>l.steps),fit===true);}
+  catch(e){if(id!==reqId)return;setRoute(S.wps.map(m=>{const l=m.getLatLng();return{lat:l.lat,lon:l.lng};}),null,fit===true);$('rinfo').textContent+=' (Road routing failed: straight lines between stops.)';}
+}
+map.on('click',e=>{if(mode!=='draw'||busy)return;
+  if(S.wps.length>=2){const m=L.marker(e.latlng,{draggable:true,icon:wpIcon(0)}).addTo(map);m.on('dragend',reroute);m.on('contextmenu',()=>{map.removeLayer(m);S.wps=S.wps.filter(x=>x!==m);renumber();reroute();});S.wps.splice(S.wps.length-1,0,m);renumber();reroute();}
+  else addWp(e.latlng);});
+$('undo').onclick=()=>{const m=S.wps.pop();if(m){map.removeLayer(m);reroute();}};
+$('clear').onclick=()=>{S.wps.forEach(m=>map.removeLayer(m));S.wps=[];S.P=null;clearWorld();routeLine.setLatLngs([]);updateInfo();draw(0);};
+async function geocode(q){const m=q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$/);if(m&&Math.abs(+m[1])<=90&&Math.abs(+m[2])<=180)return{ll:L.latLng(+m[1],+m[2]),name:q.trim()};
+  const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q));if(!r.ok)throw new Error('Address search is busy, try again in a moment.');
+  const j=await r.json();if(!j[0])throw new Error(`Couldn't find "${q}". Try adding the district or city.`);return{ll:L.latLng(+j[0].lat,+j[0].lon),name:j[0].display_name};}
+async function createRoute(){const a=$('addrA').value.trim(),b=$('addrB').value.trim();
+  if(!a||!b){$('rinfo').textContent='Enter both a start and a destination.';(a?$('addrB'):$('addrA')).focus();return;}
+  $('mkRoute').disabled=true;$('rinfo').textContent='Finding the addresses…';
+  try{const A=await geocode(a);const B=await geocode(b);
+    S.wps.forEach(m=>map.removeLayer(m));S.wps=[];addWp(A.ll,true);addWp(B.ll,true);await reroute(true);
+    if(S.P)$('rinfo').textContent+=` From ${A.name.split(',').slice(0,2).join(',')} to ${B.name.split(',').slice(0,2).join(',')}.`;}
+  catch(e){$('rinfo').textContent=e.message||'Address search failed.';}
+  finally{$('mkRoute').disabled=false;}}
+$('mkRoute').onclick=createRoute;['addrA','addrB'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();id==='addrA'&&!$('addrB').value.trim()?$('addrB').focus():createRoute();}}));
+function setMode(m){mode=m;$('tabDraw').setAttribute('aria-pressed',m==='draw');$('tabFile').setAttribute('aria-pressed',m==='file');$('paneDraw').hidden=m!=='draw';$('paneFile').hidden=m!=='file';}
+$('tabDraw').onclick=()=>setMode('draw');$('tabFile').onclick=()=>setMode('file');
+$('helpLink').onclick=e=>{e.preventDefault();setMode('file');$('help').open=true;$('help').scrollIntoView({behavior:'smooth',block:'center'});};
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('rinfo').textContent='Reading '+f.name+'…';
+  try{const r=await readRouteFile(f);S.wps.forEach(m=>map.removeLayer(m));S.wps=[];
+    if(r.stops){const st=r.stops.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)).slice(0,25);st.forEach(p=>addWp(L.latLng(p.lat,p.lon),true));await reroute(true);$('rinfo').textContent+=` Built from ${st.length} points in ${f.name}.`;return;}
+    const pts=r.pts.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180);
+    if(pts.length<2)throw new Error('No usable coordinates found.');setRoute(pts,null,true);matchTurns();}
+  catch(err){console.error(err);$('rinfo').textContent='Could not read '+f.name+': '+err.message;}
+  e.target.value='';};
+$('applyCps').onclick=applyCheckpoints;
+$('dlGpx').onclick=()=>{if(S.ll)download(new Blob([timedGPX()],{type:'application/gpx+xml'}),'route-timed.gpx');};
+$('loadOsm').onclick=loadOSM;
+$('fileBtn').onclick=()=>$('file').click();$('osmBtn').onclick=()=>$('osmFile').click();
+$('file').addEventListener('change',e=>{if(e.target.files[0])$('fileName').textContent=e.target.files[0].name;});
+$('osmFile').addEventListener('change',e=>{if(e.target.files[0])$('osmName').textContent=e.target.files[0].name;});
+$('saveOsm').onclick=()=>{if(rawEls)download(new Blob([JSON.stringify({v:3,zf:S.osm.zf,bbox:S.osm.bb?S.osm.bb.map(x=>x):null,lat0:S.lat0,lon0:S.lon0,elements:rawEls})],{type:'application/json'}),'minimap-mapdata.json');};
+$('osmFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!S.P){$('ostat').textContent='Load your route first, then the map data file.';return;}
+  try{$('ostat').textContent='Building the 3D map…';await sleep(30);const j=JSON.parse(await f.text());clearWorld();rawEls=j.elements;ensureOSM();
+    if(j.bbox&&j.lat0!=null){const a=unproj(j.bbox[0],j.bbox[1]);const la0=S.lat0,lo0=S.lon0;S.lat0=j.lat0;S.lon0=j.lon0;const sw=unproj(j.bbox[0],j.bbox[1]),ne=unproj(j.bbox[2],j.bbox[3]);S.lat0=la0;S.lon0=lo0;const p1=proj(sw[0],sw[1]),p2=proj(ne[0],ne[1]);S.osm.bb=[p1[0],p1[1],p2[0],p2[1]];}
+    else{const rb=bbox(S.P);S.osm.bb=[rb[0]-900,rb[1]-900,rb[2]+900,rb[3]+900];}
+    addElements(rawEls);S.osm.zf=j.zf||j.vw||num('zfast',380);$('saveOsm').disabled=false;
+    $('ostat').textContent=`Loaded from file: ${S.osm.roads.length} roads, ${S.osm.bld.length} buildings${S.osm.coast.length?', coastline':''}.`;draw(curT);}catch(err){console.error(err);$('ostat').textContent='That file is not a saved map data file.';}
+  e.target.value='';};
+addEventListener('resize',()=>map.invalidateSize());
+syncOut();applyTheme();
+document.fonts.load(`500 16px "Inter Tight"`).finally(()=>{updateInfo();setT(0);});
+updateInfo();setT(0);
+}
+</script>
+</body>
+</html>
