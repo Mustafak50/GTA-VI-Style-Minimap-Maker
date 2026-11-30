@@ -1,17 +1,19 @@
 # GTA VI Style Minimap Maker
 
-Turn your real driving route into an animated, 3D, **GTA 6-inspired minimap overlay** for your videos. Everything runs in your browser. There's nothing to install and no account to make.
+Turn your real driving route into an animated, 3D, **GTA 6-inspired minimap overlay** for your videos. **Everything runs in your browser.** There's nothing to install and no account to make.
 
 ### ▶ [Open the tool](https://mustafak50.github.io/GTA-VI-Style-Minimap-Maker/)
 
 <table align="center">
   <tr>
-    <td align="center"><img src="demo.gif" alt="Animated minimap crossing the Bosphorus on the 15 July Martyrs Bridge, night theme" width="400"><br><sub>Night drive across the Bosphorus</sub></td>
-    <td align="center"><img src="demo-turn.gif" alt="Animated minimap with the next-turn box counting down to a right turn at the Kavacık interchange" width="400"><br><sub>Next-turn box at an interchange</sub></td>
+    <td align="center" valign="bottom"><img src="demo.gif" alt="Animated minimap crossing the Bosphorus on the 15 July Martyrs Bridge, night theme" width="400"><br><sub>Night drive across the Bosphorus</sub></td>
+    <td align="center" valign="bottom"><img src="demo-turn.gif" alt="Animated minimap with the next-turn box counting down to a right turn at the Kavacık interchange" width="400"><br><sub>Next-turn box at an interchange</sub></td>
   </tr>
 </table>
 
 > Fan-made tool. It isn't affiliated with or endorsed by Rockstar Games or Take-Two, and it doesn't use any game assets. The look is recreated from scratch with OpenStreetMap data.
+
+> ☕ Enjoying the tool? It's free. If you'd like to say thanks, you can **[buy me a coffee](https://buymeacoffee.com/miki50)**.
 
 
 ## Features
