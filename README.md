@@ -2,16 +2,19 @@
 
 Turn your real driving route into an animated, 3D, **GTA 6-inspired minimap overlay** for your videos. Everything runs in your browser. There's nothing to install and no account to make.
 
+### ▶ [Open the tool](https://mustafak50.github.io/GTA-VI-Style-Minimap-Maker/)
+
+<p align="center"><img src="demo.gif" alt="Animated minimap crossing the Bosphorus on the 15 July Martyrs Bridge, night theme" width="480"></p>
+
 > Fan-made tool. It isn't affiliated with or endorsed by Rockstar Games or Take-Two, and it doesn't use any game assets. The look is recreated from scratch with OpenStreetMap data.
 
-<!-- Add a GIF or screenshot here, for example: ![demo](docs/demo.gif) -->
 
 ## Features
 
 - **3D perspective minimap**: wide rounded frame, extruded buildings, distance haze, heading-up camera
 - **Day and night themes**
 - **Dynamic camera**: zooms out and tilts down at speed, zooms back in when you slow down (all adjustable)
-- **Real map data** from OpenStreetMap: roads, buildings, parks, rivers, lakes and **sea/coastlines**
+- **Real map data** from OpenStreetMap via OpenFreeMap tiles: roads, buildings with real heights, parks, rivers, lakes and the **sea**, loaded in about a second
 - **Route styles**: story pink, waypoint cyan, yellow or any custom colour, fading in just ahead of the car
 - **Game-style HUD**: distance to destination (m/km or ft/mi), north marker and destination blip on the frame edge
 - **Create a route from two addresses**, or import GPX, KML, KMZ, GeoJSON, TCX, CSV or NMEA
@@ -21,9 +24,9 @@ Turn your real driving route into an animated, 3D, **GTA 6-inspired minimap over
 
 ## Quick start
 
-1. Open `index.html` in **Chrome or Edge** (desktop). You can also use the hosted GitHub Pages link, see [Hosting](#hosting-it-yourself).
+1. Open the tool at **https://mustafak50.github.io/GTA-VI-Style-Minimap-Maker/** in Chrome or Edge on a computer. You can also download `index.html` and double-click it.
 2. **Route**: on *Create Route*, type a start (1) and a destination (2) as addresses, place names or coordinates, then click *Create route*. Click the map to add stops along the way. Or use *Import Route* to load a GPX/KML/GeoJSON/… file.
-3. **Map data**: click *Load roads & buildings*. It downloads in parallel from several public servers and is cached in your browser, so the same route loads instantly next time. *Save map data* keeps a copy as a file.
+3. **Map data**: click *Load roads & buildings*. Map tiles come from OpenFreeMap's fast servers, usually in under a second, and are cached in your browser. *Save map data* keeps a copy as a file.
 4. **Timing**: if your file has timestamps, *Real timing* switches on automatically. Otherwise set the drive length, or add checkpoints.
 5. **Look / Camera**: pick a theme, colour and units. Press ▶ Play to preview.
 6. **Export**: click **Render full video**, choose where to save, and wait. Put the MP4 above your footage and key out the green.
@@ -126,15 +129,16 @@ Songs from the game's soundtrack and radio are copyrighted and owned by their la
 ## Privacy
 
 Your route file is read locally and never uploaded. The page only sends requests to public services:
-- the **Overpass API**, for map data around your route
+- **OpenFreeMap**, for the map tiles around your route (the Overpass API is used as a backup)
 - **OSRM**, for road snapping and turn detection
-- **Nominatim**, for place search
+- **Nominatim**, for address search
 - **Esri**, for the background tiles of the editing map
 
 ## Hosting it yourself
 
 The whole tool is one `index.html`.
-1. Fork or upload this repo to GitHub.
+The official version runs at **https://mustafak50.github.io/GTA-VI-Style-Minimap-Maker/**. To host your own copy:
+1. Fork this repo.
 2. Go to **Settings → Pages**, set *Deploy from a branch* → `main` → `/ (root)`.
 3. Share the `https://<user>.github.io/<repo>/` link.
 
@@ -142,14 +146,14 @@ You can also just double-click `index.html` locally.
 
 ## Known limitations
 
-- **Map data:** OpenStreetMap coverage varies by area. Buildings without height tags get a default of 3 storeys.
-- **Sea:** built from the OSM coastlines around your route (water is on the right of a coastline). An area that is entirely open sea, with no coastline nearby, shows as land.
+- **Map data:** OpenStreetMap coverage varies by area. Buildings without height data get a default height.
+- **Map detail:** buildings without height data get a default height. The tiles simplify very small details slightly.
 - **Tunnels:** tunnel roads are hidden. The route line is still drawn through them.
-- **Public servers:** map data comes from free, shared Overpass servers. The tool downloads three parts at once and asks two servers per part, keeping whichever answers first. Speed depends on how busy those servers are, not on your internet. If a part still fails, wait a minute and press *Load* again: finished routes are cached in your browser.
+- **Public servers:** map tiles come from OpenFreeMap, a free community service. If it is unreachable, the tool falls back to the shared Overpass servers, which are much slower when busy.
 
 ## Credits and licences
 
-- **Map data:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. **Please credit "Map data © OpenStreetMap contributors" in your video description.**
-- **Services:** [Overpass API](https://overpass-api.de), [OSRM](https://project-osrm.org), [Nominatim](https://nominatim.org), Esri basemap tiles.
+- **Map data:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. **Please credit "Map data © OpenStreetMap contributors, OpenFreeMap" in your video description.**
+- **Services:** [OpenFreeMap](https://openfreemap.org) tiles (© [OpenMapTiles](https://openmaptiles.org)), [Overpass API](https://overpass-api.de) (backup), [OSRM](https://project-osrm.org), [Nominatim](https://nominatim.org), Esri basemap tiles.
 - **Libraries:** [three.js](https://threejs.org) (MIT), [Leaflet](https://leafletjs.com) (BSD-2), [JSZip](https://stuk.github.io/jszip/) (MIT), [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) and [webm-muxer](https://github.com/Vanilagy/webm-muxer) (MIT), Inter Tight font (OFL).
 - **This project:** MIT License, see [LICENSE](LICENSE).

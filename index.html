@@ -115,7 +115,7 @@ footer a{color:var(--mute)}
     <h2><b>2</b>Map data</h2>
     <div class="row"><button class="primary" id="loadOsm" disabled>Load roads &amp; buildings</button><button id="saveOsm" disabled>Save map data</button></div>
     <div class="row" style="margin-top:10px"><button id="osmBtn" type="button">Load saved map data…</button><span class="fname" id="osmName">No file chosen</span></div><input id="osmFile" type="file" hidden accept=".json">
-    <p class="hint">Streets, buildings, parks, rivers, lakes and sea from OpenStreetMap, downloaded in parts. Load again after raising "Zoom when fast".</p>
+    <p class="hint">Streets, buildings, parks, rivers, lakes and sea from OpenStreetMap, as fast map tiles from OpenFreeMap. Tiles are kept in your browser for next time. Load again after raising "Zoom when fast".</p>
     <div class="status" id="ostat"></div>
   </section>
   <section>
@@ -165,7 +165,7 @@ footer a{color:var(--mute)}
     <div class="status" id="estat"></div>
     <p class="hint"><b>Render full video</b> builds the whole MP4 frame by frame, usually several times faster than real time. You don't need to watch it. Key out the green in your editor. <b>Record in real time</b> is only needed for a transparent WebM.</p>
   </section>
-  <footer>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL) via Overpass API · Routing by OSRM · Tiles © Esri · Fan-made, not affiliated with Rockstar Games.</footer>
+  <footer>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL) · Tiles <a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://openmaptiles.org">OpenMapTiles</a> · Routing by OSRM · Tiles © Esri · Fan-made, not affiliated with Rockstar Games.</footer>
 </aside>
 <div class="stage">
   <div id="map"></div>
@@ -378,7 +378,7 @@ const GL=()=>hasGL&&!!R3;
 function applyTheme(){if(!GL())return;const th=TH();R3.setClearColor(th.fog,1);scene.fog.color.set(th.fog);ground.material.color.set(th.ground);rebuildAll();}
 let rawEls=null;
 function disposeWorld(){for(const m of [...world.children]){world.remove(m);m.geometry.dispose();if(m.userData.tex){m.userData.tex.dispose();m.material.dispose();}}}
-function clearWorld(){S.osm=null;rawEls=null;if(!GL())return;disposeWorld();}
+function clearWorld(){S.osm=null;rawEls=null;rawTiles=null;if(!GL())return;disposeWorld();}
 const NB=()=>({p:[],c:[],i:[],n:0});
 function vtx(b,x,y,z,col){b.p.push(x,y,z);b.c.push(col[0],col[1],col[2]);return b.n++;}
 function toMesh(b){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3));
@@ -393,6 +393,9 @@ function ribbon(b,g,hw,y,col,caps){const n=g.length;if(n<2)return;const Lf=[],Rt
     Lf.push(vtx(b,p[0]+m[0]*k,y,-(p[1]+m[1]*k),col));Rt.push(vtx(b,p[0]-m[0]*k,y,-(p[1]-m[1]*k),col));}
   for(let i=0;i<n-1;i++)b.i.push(Lf[i],Rt[i],Lf[i+1],Rt[i],Rt[i+1],Lf[i+1]);
   if(caps)for(const p of [g[0],g[n-1]]){const c0=vtx(b,p[0],y,-p[1],col),ids=[];for(let j=0;j<=10;j++){const an=j/10*Math.PI*2;ids.push(vtx(b,p[0]+Math.cos(an)*hw,y,-(p[1]+Math.sin(an)*hw),col));}for(let j=0;j<10;j++)b.i.push(c0,ids[j],ids[j+1]);}}
+function polyH(b,rings,y,col){const clean=r=>{r=r.slice();if(r.length>2&&same(r[0],r[r.length-1]))r.pop();return r;};const o=clean(rings[0]);if(o.length<3)return;
+  const hs=rings.slice(1).map(clean).filter(h=>h.length>2);let tris;try{tris=THREE.ShapeUtils.triangulateShape(o.map(p=>new THREE.Vector2(p[0],p[1])),hs.map(h=>h.map(p=>new THREE.Vector2(p[0],p[1]))));}catch(e){return;}
+  const base=b.n;for(const p of o)vtx(b,p[0],y,-p[1],col);for(const h of hs)for(const p of h)vtx(b,p[0],y,-p[1],col);for(const t of tris)b.i.push(base+t[0],base+t[1],base+t[2]);}
 function polygon(b,ring,y,col){let r=ring.slice();if(r.length>2&&same(r[0],r[r.length-1]))r.pop();if(r.length<3)return;
   let tris;try{tris=THREE.ShapeUtils.triangulateShape(r.map(p=>new THREE.Vector2(p[0],p[1])),[]);}catch(e){return;}
   const base=b.n;for(const p of r)vtx(b,p[0],y,-p[1],col);for(const t of tris)b.i.push(base+t[0],base+t[1],base+t[2]);}
@@ -407,8 +410,8 @@ const HF={flat:.02,low:.55,tall:1};
 function buildMeshes(part){if(!GL())return;const CELL=700,cells=new Map(),th=TH();
   const cell=(bb,kind)=>{const key=Math.floor((bb[0]+bb[2])/2/CELL)+','+Math.floor((bb[1]+bb[3])/2/CELL)+kind;let b=cells.get(key);if(!b){b=NB();cells.set(key,b);}return b;};
   const hf=HF[$('b3d').value]||.55,PK=hex(th.park),WA=hex(th.water),ROOF=hex(th.roof),WD=hex(th.wallD),WL=hex(th.wallL);
-  for(const a of part.green){const b=cell(a.bb,'a');for(const r of a.rings)polygon(b,r,.12,PK);}
-  for(const a of part.water){const b=cell(a.bb,'a');for(const r of a.rings)polygon(b,r,.16,WA);}
+  for(const a of part.green){const b=cell(a.bb,'a');if(a.holes)polyH(b,a.rings,.12,PK);else for(const r of a.rings)polygon(b,r,.12,PK);}
+  for(const a of part.water){const b=cell(a.bb,'a');if(a.holes)polyH(b,a.rings,.16,WA);else for(const r of a.rings)polygon(b,r,.16,WA);}
   for(const w of part.wlines)ribbon(cell(w.bb,'a'),w.g,w.w/2,.16,WA,true);
   for(const r of part.roads)ribbon(cell(r.bb,'r'),r.g,r.w*0.6,.4+r.rk*.14,hex(th.road[r.rk]),true);
   for(const bl of part.bld)building(cell(bl.bb,'b'),bl.g,Math.max(.25,bl.lv*3.1*hf),ROOF,WD,WL);
@@ -463,14 +466,98 @@ async function fetchQ(q){const k=epTurn++%EP.length,o=[...EP.slice(k),...EP.slic
   for(const[x,y,ms]of[[o[0],o[1],40000],[o[2],o[3],60000],[o[1],o[0],120000]]){const ac=new AbortController();
     try{const r=await Promise.any([tryEP(x,q,ms,ac.signal),tryEP(y,q,ms,ac.signal)]);ac.abort();return r;}catch(e){ac.abort();console.warn('servers busy',e);}}
   throw new Error('all servers failed');}
-const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('gta6-minimap',1);r.onupgradeneeded=()=>r.result.createObjectStore('osm');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
-async function cacheGet(k){try{const db=await idb();return await new Promise(res=>{const t=db.transaction('osm').objectStore('osm').get(k);t.onsuccess=()=>res(t.result||null);t.onerror=()=>res(null);});}catch(e){return null;}}
-async function cachePut(k,v){try{const db=await idb();await new Promise(res=>{const t=db.transaction('osm','readwrite');t.objectStore('osm').put(v,k);t.oncomplete=t.onerror=t.onabort=res;});}catch(e){}}
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('gta6-minimap',2);r.onupgradeneeded=()=>{for(const n of ['osm','tiles'])if(!r.result.objectStoreNames.contains(n))r.result.createObjectStore(n);};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+async function cacheGet(k,st='osm'){try{const db=await idb();return await new Promise(res=>{const t=db.transaction(st).objectStore(st).get(k);t.onsuccess=()=>res(t.result||null);t.onerror=()=>res(null);});}catch(e){return null;}}
+async function cachePut(k,v,st='osm'){try{const db=await idb();await new Promise(res=>{const t=db.transaction(st,'readwrite');t.objectStore(st).put(v,k);t.oncomplete=t.onerror=t.onabort=res;});}catch(e){}}
 function disposeSea(){if(!GL())return;for(const m of [...world.children])if(m.userData.tex){world.remove(m);m.geometry.dispose();m.userData.tex.dispose();m.material.dispose();}}
-function ensureOSM(){if(!S.osm)S.osm={roads:[],bld:[],water:[],green:[],wlines:[],coast:[],bb:null};}
+function ensureOSM(){if(!S.osm)S.osm={roads:[],bld:[],water:[],green:[],wlines:[],coast:[],names:[],bb:null};}
 function addElements(els){const part=parseOSM({elements:els});ensureOSM();for(const k of ['roads','bld','water','green','wlines','coast'])S.osm[k].push(...part[k]);
   if(part.coast.length){S.osm.seaMask=undefined;disposeSea();buildSea();}buildMeshes(part);S.stCache={};}
+/* ---------- map data from OpenFreeMap vector tiles (fast CDN), Overpass as backup ---------- */
+/* ---------- tiny Mapbox Vector Tile decoder (OpenMapTiles schema from OpenFreeMap) ---------- */
+function mvtDecode(buf,want){const b=new Uint8Array(buf),dv=new DataView(b.buffer,b.byteOffset,b.byteLength);let p=0;
+  const vint=()=>{let v=0,m=1,c;do{c=b[p++];v+=(c&127)*m;m*=128;}while(c&128);return v;};
+  const skip=t=>{if(t===0)vint();else if(t===1)p+=8;else if(t===2){const l=vint();p+=l;}else if(t===5)p+=4;};
+  const td=new TextDecoder(),str=()=>{const l=vint(),s=td.decode(b.subarray(p,p+l));p+=l;return s;};
+  const packed=()=>{const l=vint(),e=p+l,a=[];while(p<e)a.push(vint());return a;};
+  const layers={};
+  while(p<b.length){const k=vint(),f=k>>3,t=k&7;if(f!==3||t!==2){skip(t);continue;}
+    const len=vint(),end=p+len;const L={name:'',extent:4096,keys:[],vals:[],feats:[]};let fstart=[];
+    while(p<end){const k2=vint(),f2=k2>>3,t2=k2&7;
+      if(f2===1)L.name=str();
+      else if(f2===2){const l=vint();fstart.push([p,p+l]);p+=l;}
+      else if(f2===3)L.keys.push(str());
+      else if(f2===4){const l=vint(),e=p+l;let v=null;while(p<e){const kv=vint(),fv=kv>>3,tv=kv&7;
+          if(fv===1)v=str();else if(fv===2){v=dv.getFloat32(p,true);p+=4;}else if(fv===3){v=dv.getFloat64(p,true);p+=8;}
+          else if(fv===4||fv===5)v=vint();else if(fv===6){const z=vint();v=z%2?-(z+1)/2:z/2;}else if(fv===7)v=!!vint();else skip(tv);}L.vals.push(v);}
+      else if(f2===5)L.extent=vint();else skip(t2);}
+    if(want&&!want.has(L.name)){p=end;continue;}
+    const save=p;for(const[s,e]of fstart){p=s;const F={type:0,tags:[],geom:[]};
+      while(p<e){const k3=vint(),f3=k3>>3,t3=k3&7;if(f3===2)F.tags=packed();else if(f3===3)F.type=vint();else if(f3===4)F.geom=packed();else skip(t3);}
+      const props={};for(let i=0;i<F.tags.length;i+=2)props[L.keys[F.tags[i]]]=L.vals[F.tags[i+1]];F.props=props;L.feats.push(F);}
+    p=end;layers[L.name]=L;}
+  return layers;}
+function mvtRings(g){const rings=[];let x=0,y=0,i=0,cur=null;const zz=n=>(n>>>1)^-(n&1);
+  while(i<g.length){const c=g[i++],id=c&7,cnt=c>>3;
+    if(id===1||id===2){for(let k=0;k<cnt;k++){x+=zz(g[i++]);y+=zz(g[i++]);if(id===1){cur=[];rings.push(cur);}cur.push([x,y]);}}
+    else if(id===7&&cur&&cur.length)cur.push([cur[0][0],cur[0][1]]);}
+  return rings;}
+/* group polygon rings into [outer, ...holes] by winding (sign of the first ring = outer) */
+function mvtPolys(rings){const area=r=>{let a=0;for(let i=0;i<r.length-1;i++)a+=r[i][0]*r[i+1][1]-r[i+1][0]*r[i][1];return a;};
+  const out=[];let sgn=0;for(const r of rings){if(r.length<4)continue;const a=area(r);if(!a)continue;if(!sgn)sgn=Math.sign(a);if(Math.sign(a)===sgn)out.push([r]);else if(out.length)out[out.length-1].push(r);}return out;}
+/* one decoded tile -> compact features in lon/lat (6 decimals) */
+const OMT_ROAD={motorway:[11,6],trunk:[11,5],primary:[11,4],secondary:[9.5,3],tertiary:[8.5,2],minor:[7,1],busway:[7,1],service:[4.5,0]};
+function tileFeats(buf,z,tx,ty){const want=new Set(['transportation','transportation_name','building','water','waterway','park','landcover','landuse']);
+  const Ls=mvtDecode(buf,want),n=2**z,out=[];
+  const ll=(L,pt)=>{const X=(tx+pt[0]/L.extent)/n,Y=(ty+pt[1]/L.extent)/n;return[+(X*360-180).toFixed(6),+(Math.atan(Math.sinh(Math.PI*(1-2*Y)))*180/Math.PI).toFixed(6)];};
+  const lines=(L,F)=>mvtRings(F.geom).map(r=>r.map(pt=>ll(L,pt))).filter(r=>r.length>1);
+  const polys=(L,F)=>mvtPolys(mvtRings(F.geom)).map(pg=>pg.map(r=>r.map(pt=>ll(L,pt))));
+  let L=Ls.transportation;if(L)for(const F of L.feats){if(F.type!==2)continue;const pr=F.props;if(pr.brunnel==='tunnel')continue;const w=OMT_ROAD[pr.class];if(!w)continue;
+    const wd=pr.ramp?7:w[0];for(const g of lines(L,F))out.push({k:'road',g,w:wd,rk:w[1]});}
+  L=Ls.transportation_name;if(L)for(const F of L.feats){if(F.type!==2)continue;const nm=F.props.name||F.props['name:latin']||F.props.ref;if(!nm||!OMT_ROAD[F.props.class])continue;for(const g of lines(L,F))out.push({k:'name',g,n:nm});}
+  L=Ls.building;if(L)for(const F of L.feats){if(F.type!==3||F.props.hide_3d)continue;const h=+F.props.render_height||9;for(const pg of polys(L,F))out.push({k:'bld',r:pg,h:Math.min(h,120)});}
+  L=Ls.water;if(L)for(const F of L.feats){if(F.type!==3||F.props.class==='swimming_pool')continue;for(const pg of polys(L,F))out.push({k:'water',r:pg});}
+  L=Ls.waterway;if(L)for(const F of L.feats){if(F.type!==2||F.props.brunnel==='tunnel')continue;const c=F.props.class,w=c==='river'?14:c==='canal'?8:c==='stream'?3:0;if(!w)continue;for(const g of lines(L,F))out.push({k:'wline',g,w});}
+  const GREEN_LC=new Set(['grass','wood','farmland','wetland']),GREEN_LU=new Set(['cemetery','pitch','playground','stadium','zoo','theme_park']);
+  for(const nm of ['park','landcover','landuse']){L=Ls[nm];if(!L)continue;for(const F of L.feats){if(F.type!==3)continue;const c=F.props.class;
+    if(nm==='landcover'&&!GREEN_LC.has(c))continue;if(nm==='landuse'&&!GREEN_LU.has(c))continue;for(const pg of polys(L,F))out.push({k:'green',r:pg});}}
+  return out;}
+
+function featsToPart(feats){const O={roads:[],bld:[],water:[],green:[],wlines:[],coast:[],names:[]};const P=g=>g.map(q=>proj(q[1],q[0]));
+  for(const f of feats){
+    if(f.k==='road'){const g=P(f.g);O.roads.push({g,bb:bbox(g),w:f.w,rk:f.rk,name:''});}
+    else if(f.k==='name'){const g=P(f.g);O.names.push({g,bb:bbox(g),name:f.n});}
+    else if(f.k==='bld'){const g=P(f.r[0]);if(g.length>3)O.bld.push({g,bb:bbox(g),lv:f.h/3.1});}
+    else if(f.k==='water'||f.k==='green'){const rings=f.r.map(P);(f.k==='water'?O.water:O.green).push({rings,bb:bbox(rings[0]),holes:true});}
+    else if(f.k==='wline'){const g=P(f.g);O.wlines.push({g,bb:bbox(g),w:f.w});}}
+  return O;}
+function addPart(part){ensureOSM();for(const k of Object.keys(part))S.osm[k].push(...part[k]);buildMeshes(part);S.stCache={};}
+let rawTiles=null,OFM_TPL=null;
+async function ofmTemplate(){if(OFM_TPL)return OFM_TPL;const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),12000);try{const j=await (await fetch('https://tiles.openfreemap.org/planet',{signal:ac.signal})).json();OFM_TPL=j.tiles[0];return OFM_TPL;}finally{clearTimeout(tm);}}
+function routeTiles(R,z){const n=2**z,set=new Map(),lx=lon=>Math.floor((lon+180)/360*n),ly=lat=>{const r=lat*DEG;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n);};
+  for(let s=0;;s+=120){const p=posAt(Math.min(s,S.L)),[lat,lon]=unproj(p[0],p[1]),dLa=R/111320,dLo=R/(111320*Math.cos(lat*DEG));
+    for(let x=lx(lon-dLo);x<=lx(lon+dLo);x++)for(let y=ly(lat+dLa);y<=ly(lat-dLa);y++)set.set(x+'/'+y,[x,y]);if(s>=S.L)break;}
+  return[...set.values()];}
+async function loadTiles(R){const z=14,tpl=await ofmTemplate(),list=routeTiles(R,z),queue=list.slice(),all=list.length,st=performance.now();let done=0,fail=0;rawTiles=[];
+  const upd=()=>{$('ostat').textContent=`Downloading map tiles… ${done} of ${all}`;$('prog').style.width=(done/all*100)+'%';};upd();
+  const one=async([x,y])=>{const url=tpl.replace('{z}',z).replace('{x}',x).replace('{y}',y);let buf=await cacheGet(url,'tiles');
+    if(!buf){for(let a=0;a<3&&!buf;a++){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),20000);const r=await fetch(url,{signal:ac.signal});clearTimeout(tm);if(r.ok)buf=await r.arrayBuffer();else if(r.status===404)buf=new ArrayBuffer(0);}catch(e){await sleep(600);}}
+      if(buf)cachePut(url,buf,'tiles');}
+    if(!buf){fail++;return;}rawTiles.push({x,y,buf});if(buf.byteLength)addPart(featsToPart(tileFeats(buf,z,x,y)));};
+  const worker=async()=>{while(queue.length){await one(queue.shift());done++;upd();if(done%4===0)draw(curT);}};
+  await Promise.all(Array.from({length:8},worker));draw(curT);
+  if(fail>all*.25)throw new Error(fail+' of '+all+' tiles failed');
+  return{all,fail,secs:(performance.now()-st)/1000};}
 async function loadOSM(){
+  if(!S.P)return;const zf=num('zfast',380),zs=num('zslow',170),tl=num('tilt',33);
+  const R=Math.round(clamp(Math.max(aheadDist(zs*CAM_K,tl),aheadDist(Math.max(zf,zs)*CAM_K,Math.min(82,tl+15)))*1.1+150,350,2500));
+  clearWorld();rawEls=null;$('loadOsm').disabled=true;$('saveOsm').disabled=true;ensureOSM();S.osm.zf=zf;S.osm.src='ofm';
+  try{const r=await loadTiles(R);
+    $('ostat').textContent=`Loaded ${S.osm.roads.length} roads and ${S.osm.bld.length} buildings from ${r.all} map tiles in ${r.secs.toFixed(1)} s${r.fail?` (${r.fail} tiles missing)`:''}.`;
+    $('saveOsm').disabled=false;$('loadOsm').disabled=false;setTimeout(()=>$('prog').style.width='0',800);return;}
+  catch(e){console.warn('OpenFreeMap failed, using Overpass',e);$('ostat').textContent='Map tile service unavailable, switching to the backup servers…';await sleep(600);}
+  rawTiles=null;return loadOverpass();}
+async function loadOverpass(){
   if(!S.P)return;const zf=num('zfast',380),zs=num('zslow',170),tl=num('tilt',33);
   const R=Math.round(clamp(Math.max(aheadDist(zs*CAM_K,tl),aheadDist(Math.max(zf,zs)*CAM_K,Math.min(82,tl+15)))*1.1+150,350,2500)),Rb=Math.round(R*.85);
   const rb=bbox(S.P),bb=[rb[0]-R-300,rb[1]-R-300,rb[2]+R+300,rb[3]+R+300];
@@ -519,7 +606,7 @@ function parseOSM(j){const O={roads:[],bld:[],water:[],green:[],wlines:[],coast:
       const rings=stitch(ws);const bb=bbox(rings.flat());(isWater(t)?O.water:O.green).push({rings,bb});}}
   return O;}
 function streetAt(s,p){const key=Math.round(s/8);if(key in S.stCache)return S.stCache[key];let best='',bd=26;
-  if(S.osm)for(const r of S.osm.roads){if(!r.name)continue;const b=r.bb;if(p[0]<b[0]-30||p[0]>b[2]+30||p[1]<b[1]-30||p[1]>b[3]+30)continue;
+  if(S.osm)for(const r of (S.osm.names&&S.osm.names.length?S.osm.names:S.osm.roads)){if(!r.name)continue;const b=r.bb;if(p[0]<b[0]-30||p[0]>b[2]+30||p[1]<b[1]-30||p[1]>b[3]+30)continue;
     for(let i=0;i<r.g.length-1;i++){const A=r.g[i],B=r.g[i+1],vx=B[0]-A[0],vy=B[1]-A[1],l2=vx*vx+vy*vy;let u=l2?((p[0]-A[0])*vx+(p[1]-A[1])*vy)/l2:0;u=clamp(u,0,1);const d=Math.hypot(A[0]+vx*u-p[0],A[1]+vy*u-p[1]);if(d<bd){bd=d;best=r.name;}}}
   return S.stCache[key]=best;}
 
@@ -725,9 +812,15 @@ $('loadOsm').onclick=loadOSM;
 $('fileBtn').onclick=()=>$('file').click();$('osmBtn').onclick=()=>$('osmFile').click();
 $('file').addEventListener('change',e=>{if(e.target.files[0])$('fileName').textContent=e.target.files[0].name;});
 $('osmFile').addEventListener('change',e=>{if(e.target.files[0])$('osmName').textContent=e.target.files[0].name;});
-$('saveOsm').onclick=()=>{if(rawEls)download(new Blob([JSON.stringify({v:3,zf:S.osm.zf,bbox:S.osm.bb?S.osm.bb.map(x=>x):null,lat0:S.lat0,lon0:S.lon0,elements:rawEls})],{type:'application/json'}),'minimap-mapdata.json');};
+const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s);};
+const unb64=t=>{const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer;};
+$('saveOsm').onclick=()=>{if(rawTiles&&rawTiles.length){download(new Blob([JSON.stringify({v:6,src:'openfreemap',z:14,zf:S.osm.zf,tiles:rawTiles.map(t=>({x:t.x,y:t.y,d:b64(t.buf)}))})],{type:'application/json'}),'minimap-mapdata.json');return;}
+  if(rawEls)download(new Blob([JSON.stringify({v:3,zf:S.osm.zf,bbox:S.osm.bb?S.osm.bb.map(x=>x):null,lat0:S.lat0,lon0:S.lon0,elements:rawEls})],{type:'application/json'}),'minimap-mapdata.json');};
 $('osmFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!S.P){$('ostat').textContent='Load your route first, then the map data file.';return;}
-  try{$('ostat').textContent='Building the 3D map…';await sleep(30);const j=JSON.parse(await f.text());clearWorld();rawEls=j.elements;ensureOSM();
+  try{$('ostat').textContent='Building the 3D map…';await sleep(30);const j=JSON.parse(await f.text());clearWorld();
+    if(j.tiles){ensureOSM();S.osm.src='ofm';rawTiles=[];for(const t of j.tiles){const buf=unb64(t.d);rawTiles.push({x:t.x,y:t.y,buf});if(buf.byteLength)addPart(featsToPart(tileFeats(buf,j.z||14,t.x,t.y)));}
+      S.osm.zf=j.zf||num('zfast',380);$('saveOsm').disabled=false;$('ostat').textContent=`Loaded from file: ${S.osm.roads.length} roads, ${S.osm.bld.length} buildings.`;draw(curT);e.target.value='';return;}
+    rawEls=j.elements;ensureOSM();
     if(j.bbox&&j.lat0!=null){const a=unproj(j.bbox[0],j.bbox[1]);const la0=S.lat0,lo0=S.lon0;S.lat0=j.lat0;S.lon0=j.lon0;const sw=unproj(j.bbox[0],j.bbox[1]),ne=unproj(j.bbox[2],j.bbox[3]);S.lat0=la0;S.lon0=lo0;const p1=proj(sw[0],sw[1]),p2=proj(ne[0],ne[1]);S.osm.bb=[p1[0],p1[1],p2[0],p2[1]];}
     else{const rb=bbox(S.P);S.osm.bb=[rb[0]-900,rb[1]-900,rb[2]+900,rb[3]+900];}
     addElements(rawEls);S.osm.zf=j.zf||j.vw||num('zfast',380);$('saveOsm').disabled=false;
