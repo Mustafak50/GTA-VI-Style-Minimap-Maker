@@ -15,7 +15,7 @@ $$\color{red}\Large\textbf{Everything runs in your browser.}$$
 
 > Fan-made tool. It isn't affiliated with or endorsed by Rockstar Games or Take-Two, and it doesn't use any game assets. The look is recreated from scratch with OpenStreetMap data.
 
-> ☕ Enjoying the tool? It's free. If you'd like to say thanks, you can **[buy me a coffee](https://buymeacoffee.com/miki50)**.
+> ☕ Enjoying the tool? It's free. If you'd like to say thanks, you can **[buy me a coffee](https://buymeacoffee.com/miki50)**. Upvote and Share means a lot too <3
 
 
 ## Features
