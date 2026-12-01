@@ -8,7 +8,7 @@ $$\color{red}\Large\textbf{Everything runs in your browser.}$$
 
 <table align="center">
   <tr>
-    <td align="center" valign="bottom"><img src="demo-v2.gif" alt="Animated minimap crossing the Bosphorus on the 15 July Martyrs Bridge, night theme" width="400"><br><sub>Night drive across the Bosphorus</sub></td>
+    <td align="center" valign="bottom"><img src="demo-v2.gif" alt="Animated minimap in the day theme following a cyan waypoint route past parks and canals" width="400"><br><sub>Day drive with a waypoint route</sub></td>
     <td align="center" valign="bottom"><img src="demo-turn.gif" alt="Animated minimap with the next-turn box counting down to a right turn at the Kavacık interchange" width="400"><br><sub>Next-turn box at an interchange</sub></td>
   </tr>
 </table>
